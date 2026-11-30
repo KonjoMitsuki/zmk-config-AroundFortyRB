@@ -2,6 +2,7 @@
 param(
     [string]$Port,
     [string]$Directory,
+    [switch]$LogConnection,
     [ValidateRange(1, 86400)][int]$Interval = 10
 )
 
@@ -53,6 +54,9 @@ $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = $python
 $recorder = Join-Path $runtime 'record_recent.py'
 $shortcut.Arguments = ('-B "{0}" capture --port {1} --interval {2} --directory "{3}"' -f $recorder, $Port, $Interval, $Directory.TrimEnd('\'))
+if ($LogConnection) {
+    $shortcut.Arguments += (' --connection-log "{0}"' -f (Join-Path $localRoot 'connection.jsonl'))
+}
 $shortcut.WorkingDirectory = $runtime
 $shortcut.WindowStyle = 7
 $shortcut.Description = 'Record AroundForty RB press history to OneDrive when signing in'

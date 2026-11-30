@@ -6,6 +6,8 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import re
@@ -61,13 +63,37 @@ CREATE TEMP TABLE incoming (
 """
 
 
-def read_recent(port):
+def log_status(logger, state, **fields):
+    if logger:
+        logger.info(json.dumps({"time": datetime.now().astimezone().isoformat(),
+                                "state": state, **fields}))
+
+
+def read_recent(port, logger=None):
     import serial
 
     with serial.Serial(port, 115200, timeout=0.2, write_timeout=2) as connection:
+        if os.name == "nt":
+            connection.set_buffer_size(rx_size=65536)
         connection.dtr = True
         time.sleep(0.4)
         connection.reset_input_buffer()
+        if logger:
+            connection.timeout = 2
+            connection.write(b"\nDIAG\n")
+            # Empty command terminates any partial request from the previous open.
+            connection.read_until(b"\n", 512)
+            try:
+                reply = json.loads(connection.read_until(b"\n", 512))
+                if reply == {"error": "unknown_command"}:
+                    log_status(logger, "responding", firmware="without DIAG")
+                elif isinstance(reply, dict) and "usb_events_peak" in reply:
+                    log_status(logger, "responding", diag=reply)
+                else:
+                    raise ValueError("unexpected DIAG response")
+            except ValueError as error:
+                log_status(logger, "diag_error", detail=str(error))
+            connection.timeout = 0.2
         connection.write(b"\nRECENT\n")
         return validate_recent(json.dumps(read_response(connection)))
 
@@ -303,10 +329,17 @@ def capture(args, directory):
         raise ValueError("Specify your Analytics port with --port COM7.")
     previous = None
     remember = args.interactive
+    logger = None
+    if args.connection_log:
+        args.connection_log.parent.mkdir(parents=True, exist_ok=True)
+        logger = logging.getLogger("connection")
+        logger.setLevel(logging.INFO)
+        logger.addHandler(RotatingFileHandler(args.connection_log, maxBytes=4 * 1024 * 1024,
+                                              backupCount=3, encoding="utf-8"))
     while True:
         started = time.monotonic()
         try:
-            recent = read_recent(port)
+            recent = read_recent(port, logger)
             if recent["positions"] != 42:
                 raise ValueError("expected the AroundForty RB 42-position layout")
             if recent != previous:
@@ -318,6 +351,7 @@ def capture(args, directory):
                     handle.write(port.encode("utf-8") + b"\n")
                 remember = False
         except (OSError, ValueError, serial.SerialException) as error:
+            log_status(logger, "capture_error", detail=str(error))
             if args.interval is None:
                 raise ValueError(f"{port}: {error}") from error
             print(f"{port}: {error} (retrying)", file=sys.stderr, flush=True)
@@ -333,6 +367,7 @@ def main():
     collect.add_argument("--port", help="Analytics port, e.g. COM7")
     collect.add_argument("--interval", type=int, metavar="SECONDS")
     collect.add_argument("--interactive", action="store_true", help="prompt for and remember a port on this PC")
+    collect.add_argument("--connection-log", type=Path, help="record DIAG replies and capture errors locally")
     build = sub.add_parser("build", help="rebuild a closed SQLite snapshot from synced captures")
     target = build.add_mutually_exclusive_group(required=True)
     target.add_argument("--publish", action="store_true", help="replace analytics.sqlite3 in OneDrive (use one PC)")

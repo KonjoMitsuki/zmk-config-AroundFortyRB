@@ -133,3 +133,35 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\watch_connection
 - `split_disconnects` が増えた場合は右と左のBLEリンクが切れている。`last_split_reason` は直近のHCI理由コードを10進で示す。
 - `uptime_ms` が小さく戻れば右側の再起動。ポートが戻ったときに値が進み続けていれば、その間も右側が動作していたことが分かる。
 - 旧版は `without DIAG` と表示される。その場合もシリアル応答の有無は記録できる。
+
+## 2026-11-29 23:54 の切断
+
+Windows の Kernel-PnP / Device Management（イベント1010）に、23:54:10、
+23:54:31–32、23:54:44–45 の3回、AroundFortyRB の Bluetooth HID の
+キーボード・マウス・コンシューマー制御がバスから消えた記録がある。
+USB 本体、USB HID、COM5、COM10 の最終認識時刻は 23:54:37。
+利用者は復旧時に電源を入れ直し、USB を挿しても入力が反応しなかった。
+電源操作と挿抜の正確な時刻は不明。23:57 に COM10 は応答したが、
+実機は DIAG 未対応で、発生時の出力先と BLE 切断理由は取得できなかった。
+
+11月30日の右 Analytics 診断版は、PC などホスト側との BLE 切断回数
+（`host_disconnects`）、直近の HCI 理由（`last_host_reason`）、
+発生した起動後のミリ秒（`last_host_disconnect_ms`）も返す。
+`usb_hid_ready` は問い合わせ時にファームが USB HID を使用可能と判定しているかを示す。
+無線で再発した場合は、右の電源を維持したまま USB をつなぎ、
+上の監視コマンドで取得する。切断記録は RAM にあり、右の再起動で消える。
+USB を挿すと出力先は変わり得るため、後から取得した `output` は取得時点の値として読む。
+
+## 2026-12-01 01:04 の切断
+
+01:04:16 に Windows の Kernel-PnP / Device Management（イベント1010）が
+AroundFortyRB の Bluetooth HID 3個を同時に取り外した。利用者は右の電源を
+入れたまま USB を接続し、右側の LED が青く点灯し続けると報告した。
+別のPC側USBポートに差し替えた直後も、Windows に右のUSB本体やCOMポートは
+現れず、DIAG は取得できなかった。水色の場合は通常 AML マウスレイヤーを
+示し、ボール操作が止まると約2秒で解除される設定。LEDの色とWindowsの
+記録だけではファーム停止箇所やBLE切断理由を確定できない。
+USB を接続したまま右の電源スイッチを操作しても、LED点灯とUSB未認識が
+続いた。USB を抜いてから右の電源を入れ直すと、LED表示とBluetooth入力が
+復帰したと利用者から報告があり、再接続後の COM5 と COM10 も Windows 上で
+確認した。完全な電源断で復帰するが、停止中のファーム診断は取得できなかった。

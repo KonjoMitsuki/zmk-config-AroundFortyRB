@@ -197,6 +197,12 @@ Windowsのサインイン時に記録を始めるには、PowerShellで次を一
 powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\tools\install_analytics_startup.ps1
 ```
 
+切断も調べる場合は登録時に `-LogConnection` を付けます。記録プロセスが
+同じ COM ポートで DIAG と打鍵履歴を順番に読み、接続状態と取得エラーを
+`%LOCALAPPDATA%\AroundFortyAnalytics\connection.jsonl` に残します。
+ログは4 MiBごとに切り替え、過去3ファイルを保持します。
+このモードでは別の監視スクリプトを開く必要はありません。
+
 各端末は別名の取得ファイルを作り、更新用の端末が完成した DB を OneDrive に置きます。DB は閲覧用として開いてください。以前の取得記録が同期されていない場合は、古い DB を残したまま更新を中止します。OneDrive の同期が済み、DB を開いているアプリを閉じた状態で再実行してください。
 
 DB を更新すると、同じフォルダにダッシュボード用の `analytics-dashboard.json` も作成します。同期が済んだら、どの端末からでも [打鍵分析 GUI](dashboard/index.html) の「JSONを開く」でこのファイルを選べます。取得期間の打鍵分布とキー遷移が表示されます。最新の結果を見るときは、DB を更新してからファイルを開き直してください。

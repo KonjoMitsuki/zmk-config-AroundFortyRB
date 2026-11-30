@@ -160,17 +160,19 @@ def read_response(connection):
     deadline = time.monotonic() + 30
     data = bytearray()
     while time.monotonic() < deadline:
-        byte = connection.read(1)
-        if not byte:
-            continue
-        data.extend(byte)
+        # Only one request is outstanding. Keep a bulk read pending so Windows
+        # can drain the CDC endpoint while the keyboard is sending long replies.
+        data.extend(connection.read(4096))
+        while b"\n" in data:
+            end = data.index(b"\n") + 1
+            if end > 65536:
+                raise ValueError("response exceeds size limit")
+            line = data[:end]
+            del data[:end]
+            if line.strip() != b'{"error":"unknown_command"}':
+                return json.loads(line)
         if len(data) > 65536:
             raise ValueError("response exceeds size limit")
-        if byte == b"\n":
-            if data.strip() == b'{"error":"unknown_command"}':
-                data.clear()
-                continue
-            return json.loads(data)
     raise ValueError("no complete response. Studio is a separate COM port; "
                      "the USB PoC image must expose TWO USB serial ports.")
 

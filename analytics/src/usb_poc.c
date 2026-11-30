@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <zephyr/device.h>
@@ -6,6 +7,7 @@
 #include <zephyr/kernel.h>
 #include <zmk/endpoints.h>
 #include <zmk/keymap.h>
+#include <zmk/usb.h>
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zephyr/bluetooth/conn.h>
 #endif
@@ -34,48 +36,96 @@ static bool connected(void) {
     return uart_line_ctrl_get(serial, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr;
 }
 
+/* The CDC driver releases its ring claim when it schedules USB DMA. A second
+ * producer write can then overwrite an in-flight transfer. Feed this private
+ * port only on TX-ready, one contiguous short USB packet per completion. */
+static K_SEM_DEFINE(tx_submitted, 0, 1);
+static struct k_spinlock tx_lock;
+static const uint8_t *tx_data;
+static size_t tx_remaining, tx_ring_offset;
+static int tx_written;
+
+static void tx_ready(const struct device *dev, void *unused) {
+    k_spinlock_key_t key = k_spin_lock(&tx_lock);
+    if (tx_data && uart_irq_update(dev) && uart_irq_tx_ready(dev)) {
+        size_t length = MIN(tx_remaining, CONFIG_CDC_ACM_BULK_EP_MPS - 1);
+        length = MIN(length, CONFIG_USB_CDC_ACM_RINGBUF_SIZE - tx_ring_offset);
+        uart_irq_tx_disable(dev);
+        tx_written = uart_fifo_fill(dev, tx_data, length);
+        if (tx_written > 0) {
+            tx_ring_offset = (tx_ring_offset + tx_written) % CONFIG_USB_CDC_ACM_RINGBUF_SIZE;
+        }
+        tx_data = NULL;
+        k_sem_give(&tx_submitted);
+    }
+    k_spin_unlock(&tx_lock, key);
+}
+
 static bool send_text(const char *text) {
     size_t remaining = strlen(text);
-    int64_t deadline = k_uptime_get() + 5000;
     while (remaining) {
-        if (!connected() || k_uptime_get() >= deadline) {
+        if (!connected()) {
             return false;
         }
-        /* v0.3's CDC poll_out discards old bytes when its TX ring fills.
-         * CDC fifo_fill instead returns the accepted length. There is one
-         * producer on this private UART; its driver schedules USB TX work. */
-        int written = uart_fifo_fill(serial, (const uint8_t *)text, remaining);
-        if (written < 0) {
+        k_spinlock_key_t key = k_spin_lock(&tx_lock);
+        tx_data = (const uint8_t *)text;
+        tx_remaining = remaining;
+        uart_irq_tx_enable(serial);
+        k_spin_unlock(&tx_lock, key);
+        if (k_sem_take(&tx_submitted, K_SECONDS(5)) != 0) {
+            key = k_spin_lock(&tx_lock);
+            uart_irq_tx_disable(serial);
+            tx_data = NULL;
+            k_sem_reset(&tx_submitted);
+            k_spin_unlock(&tx_lock, key);
+            return false;
+        }
+        int written = tx_written;
+        if (written <= 0) {
             return false;
         }
         text += written;
         remaining -= written;
-        if (remaining) {
-            k_sleep(K_MSEC(2));
-        }
     }
     return true;
 }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-static atomic_t split_disconnects;
-static atomic_t last_split_reason;
+struct disconnect_stats {
+    int count;
+    int reason;
+    int64_t uptime_ms;
+};
+
+static struct k_spinlock disconnect_lock;
+static struct disconnect_stats split = {.reason = -1, .uptime_ms = -1};
+static struct disconnect_stats host = {.reason = -1, .uptime_ms = -1};
 
 static void record_disconnect(struct bt_conn *conn, uint8_t reason) {
     struct bt_conn_info info;
-    if (!bt_conn_get_info(conn, &info) && info.type == BT_CONN_TYPE_LE &&
-        info.role == BT_CONN_ROLE_CENTRAL) {
-        atomic_set(&last_split_reason, reason);
-        atomic_inc(&split_disconnects);
+    if (bt_conn_get_info(conn, &info) || info.type != BT_CONN_TYPE_LE) {
+        return;
     }
+    /* The right half is central to the left half and peripheral to the PC. */
+    struct disconnect_stats *link = info.role == BT_CONN_ROLE_CENTRAL ? &split : &host;
+    int64_t now = k_uptime_get();
+    k_spinlock_key_t key = k_spin_lock(&disconnect_lock);
+    if (link->count < INT_MAX) {
+        link->count++;
+    }
+    link->reason = reason;
+    link->uptime_ms = now;
+    k_spin_unlock(&disconnect_lock, key);
 }
 
 BT_CONN_CB_DEFINE(analytics_connections) = {.disconnected = record_disconnect};
 #endif
 
 static void send_diagnostics(void) {
-    char buffer[192];
+    char buffer[384];
     int peak = -1, capacity = -1, drops = -1, reason = -1;
+    int host_drops = -1, host_reason = -1;
+    int64_t host_time = -1, split_time = -1;
 #if IS_ENABLED(CONFIG_USB_NRFX) && IS_ENABLED(CONFIG_MEM_SLAB_TRACE_MAX_UTILIZATION)
     /* Event pool in the pinned Zephyr usb_dc_nrfx.c. Includes the event being handled. */
     extern struct k_mem_slab fifo_elem_slab;
@@ -83,18 +133,26 @@ static void send_diagnostics(void) {
     capacity = CONFIG_USB_NRFX_EVT_QUEUE_SIZE;
 #endif
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    drops = atomic_get(&split_disconnects);
-    if (drops) {
-        reason = atomic_get(&last_split_reason);
-    }
+    k_spinlock_key_t key = k_spin_lock(&disconnect_lock);
+    drops = split.count;
+    reason = split.reason;
+    split_time = split.uptime_ms;
+    host_drops = host.count;
+    host_reason = host.reason;
+    host_time = host.uptime_ms;
+    k_spin_unlock(&disconnect_lock, key);
 #endif
     snprintf(buffer, sizeof(buffer),
              "{\"uptime_ms\":%lld,\"output\":\"%s\",\"layer_mask\":%lu,"
              "\"usb_events_peak\":%d,\"usb_events_capacity\":%d,"
-             "\"split_disconnects\":%d,\"last_split_reason\":%d}\n",
+             "\"split_disconnects\":%d,\"last_split_reason\":%d,\"last_split_disconnect_ms\":%lld,"
+             "\"host_disconnects\":%d,\"last_host_reason\":%d,"
+             "\"last_host_disconnect_ms\":%lld,\"usb_hid_ready\":%s}\n",
              (long long)k_uptime_get(),
              zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB ? "USB" : "BLE",
-             (unsigned long)zmk_keymap_layer_state(), peak, capacity, drops, reason);
+             (unsigned long)zmk_keymap_layer_state(), peak, capacity, drops, reason, (long long)split_time,
+             host_drops, host_reason, (long long)host_time,
+             zmk_usb_is_hid_ready() ? "true" : "false");
     send_text(buffer);
 }
 
@@ -320,7 +378,7 @@ static void diagnostic_thread(void *a, void *b, void *c) {
     ARG_UNUSED(a);
     ARG_UNUSED(b);
     ARG_UNUSED(c);
-    if (!device_is_ready(serial)) {
+    if (!device_is_ready(serial) || uart_irq_callback_user_data_set(serial, tx_ready, NULL) < 0) {
         return;
     }
     char command[8];
