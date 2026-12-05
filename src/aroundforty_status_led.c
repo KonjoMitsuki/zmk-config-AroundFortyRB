@@ -23,6 +23,7 @@
 enum status_color {
     STATUS_OFF = 0,
     STATUS_AML_ON = 2,     /* green: automatic AML enabled */
+    STATUS_ONISHI = 3,     /* yellow: Onishi JIS base */
     STATUS_CLIP_ON = 5,    /* magenta: Clip Studio enabled */
     STATUS_AML_ACTIVE = 6, /* cyan: mouse layer currently active */
 };
@@ -88,7 +89,12 @@ static void update_status(struct k_work *work) {
      * AML-On and Clip Studio never hide each other's indicators. */
     const bool aml_active = zmk_keymap_layer_active(DT_INST_PROP(0, aml_layer));
     const bool aml_on = zmk_keymap_layer_active(DT_INST_PROP(0, aml_on_layer));
-    set_status_color(aml_active ? STATUS_AML_ACTIVE : aml_on ? STATUS_AML_ON : STATUS_OFF);
+    const bool onishi = zmk_keymap_layer_active(DT_INST_PROP(0, onishi_layer));
+    if (onishi) {
+        set_status_color(STATUS_ONISHI);
+    } else {
+        set_status_color(aml_active ? STATUS_AML_ACTIVE : aml_on ? STATUS_AML_ON : STATUS_OFF);
+    }
     sync_clip_to_left(zmk_keymap_layer_active(DT_INST_PROP(0, clip_layer)));
 
     /* A successful BLE enqueue does not acknowledge delivery. Re-send the
@@ -100,6 +106,7 @@ static void update_status(struct k_work *work) {
 static int status_listener(const zmk_event_t *eh) {
     const struct zmk_layer_state_changed *event = as_zmk_layer_state_changed(eh);
     if (event->layer == DT_INST_PROP(0, clip_layer) ||
+        event->layer == DT_INST_PROP(0, onishi_layer) ||
         event->layer == DT_INST_PROP(0, aml_layer) ||
         event->layer == DT_INST_PROP(0, aml_on_layer)) {
         k_work_reschedule(&status_work, K_NO_WAIT);

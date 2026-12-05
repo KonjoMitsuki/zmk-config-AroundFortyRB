@@ -32,7 +32,7 @@ https://note.com/razily/n/n0b3c5ff58d92
 
 # keymap
 
-全14レイヤーの現行配置は [keymap.md](keymap.md) にあります。CLIP STUDIO PAINT用の操作は [CLIP_STUDIO.md](CLIP_STUDIO.md) を参照してください。
+全15レイヤーの現行配置は [keymap.md](keymap.md) にあります。CLIP STUDIO PAINT用の操作は [CLIP_STUDIO.md](CLIP_STUDIO.md) を参照してください。
 設定の本体は [config/AroundForty-RB.keymap](config/AroundForty-RB.keymap) です。
 WindowsはJIS、macOSはUS配列を前提としています。
 
@@ -42,26 +42,36 @@ WindowsはJIS、macOSはUS配列を前提としています。
 
 | 操作 | Windows | macOS |
 | --- | --- | --- |
-| R4C1をタップ／長押し | Enter／Num（6） | Enter／Mac-Num（7） |
+| R4C1をタップ／長押し | Enter／Num（7） | Enter／Mac-Num（8） |
 | R4C4を1回タップ | AML自動OFF（クリスタを維持） | AML自動OFF（クリスタを維持） |
 | R4C4を2回タップ | AML自動ON/OFF | AML自動ON/OFF |
-| R4C4を長押し | Settings（10） | Mac-Settings（13） |
-| L3C0をタップ／長押し | PRINTSCREEN／CLIP_STUDIO（9）をON/OFF | 入力切替（タップ・長押しの区別なし） |
-| Settingsを保持してL1C3 | CLIP_STUDIO（9）をON/OFF | CLIP_STUDIO（9）をON/OFF |
+| R4C4を長押し | Settings（11） | Mac-Settings（14） |
+| L3C0をタップ／長押し | PRINTSCREEN／CLIP_STUDIO（10）をON/OFF | 入力切替（タップ・長押しの区別なし） |
+| Settingsを保持してL1C3 | CLIP_STUDIO（10）をON/OFF | CLIP_STUDIO（10）をON/OFF |
 | Settingsを保持してL1C5 | AML自動ON/OFF | AML自動ON/OFF |
 | Settingsを保持してL1C4を1回／2回タップ | AML自動OFF／切替（クリスタを維持） | AML自動OFF／切替（クリスタを維持） |
-| R3C0をタップ | @ | [ |
+| R3C0をタップ／長押し | @／通常配列と大西配列を切替 | [ |
 
 R3C0は見た目の3行目右中央のキーです。座標は `keymap.md` 冒頭の表を参照してください。
 Settingsを保持してL3C0を押すとWin、L4C0を押すとMacへ切り替わります。
 
+大西配列（Onishi-JIS、レイヤー2）はホスト側のJIS設定で使います。
+`@` キーを約300ms長押しして切り替えます。`Space` を長押ししながら
+同じキーを押すと `/` が入力できます。大西配列中も `Enter` 長押しで数字、
+`-` 長押しで縦スクロール、`B` 長押しで手動AMLが使えます。
+左上2キーの同時押しでEscを入力します。通常配列では `Q + W`、大西配列では `Q + L` です。
+
+大西配列を追加したことで、旧レイヤー2以降の番号は1つ繰り下がりました。
+以前のファームウェアでZMK Studioに保存した割り当てがある場合は、内容を控えてから
+Studioの「Restore Stock Settings」で新しい配列を読み込み、必要な割り当てを設定し直してください。
+
 AML中のR1C4（スクロール上）とR3C4（中クリック）は、押してもAMLを解除しません。
 AMLは最後のトラックボール入力から2000msで解除され、その他の解除対象キーでも解除されます。
-起動時はAML自動OFFです。AML-On（12）を有効にしたときだけ、トラックボール入力でAMLが自動発動します。
+起動時はAML自動OFFです。AML-On（13）を有効にしたときだけ、トラックボール入力でAMLが自動発動します。
 AML-On中も数字レイヤーと縦スクロールレイヤーでのスクロールは使えます。
 
-左のLEDはクリスタONで紫、右はAML自動ONで緑、マウスレイヤー動作中は水色です。
-両方ONなら左右で同時に表示します。設定と左右両方への書き込み手順は
+左のLEDはクリスタONで紫です。右は大西配列中に黄色が優先され、通常配列では
+AML自動ONの待機中に緑、マウスレイヤー動作中に水色です。設定と左右両方への書き込み手順は
 [左右の状態LED](docs/status-led.md)を参照してください。
 
 配置表の再生成:

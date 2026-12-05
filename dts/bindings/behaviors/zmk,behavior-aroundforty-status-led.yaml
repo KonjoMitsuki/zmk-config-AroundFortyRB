@@ -5,6 +5,9 @@ properties:
   clip-layer:
     type: int
     required: true
+  onishi-layer:
+    type: int
+    required: true
   aml-layer:
     type: int
     required: true

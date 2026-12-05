@@ -28,6 +28,7 @@
 #define JP_AST LS(SINGLE_QUOTE)   // *
 #define JP_EQUAL LS(MINUS)        // =
 #define JP_SEMI SEMICOLON            // ;
+#define JP_SLASH SLASH               // /
 #define JP_UNDER LS(INTERNATIONAL_1) // _
 #define JP_TILDE LS(EQUAL)           // ~
 #define JP_PIPE LS(INTERNATIONAL_3)  // |
@@ -36,11 +37,12 @@
 #define JP_RBRC LS(NON_US_HASH)      // }
 
 // Higher layer numbers take precedence. CLIP_STUDIO stays below both Settings layers.
-#define L_CLIP_STUDIO 9
-#define L_SETTINGS 10
-#define L_AML 11
-#define L_AML_ON 12
-#define L_MAC_SETTINGS 13
+#define L_ONISHI 2
+#define L_CLIP_STUDIO 10
+#define L_SETTINGS 11
+#define L_AML 12
+#define L_AML_ON 13
+#define L_MAC_SETTINGS 14
 
 &mt {
     flavor = "balanced";
@@ -54,6 +56,7 @@
             compatible = "zmk,behavior-aroundforty-status-led";
             #binding-cells = <1>;
             clip-layer = <L_CLIP_STUDIO>;
+            onishi-layer = <L_ONISHI>;
             aml-layer = <L_AML>;
             aml-on-layer = <L_AML_ON>;
         };
@@ -197,6 +200,14 @@
             bindings = <&tog>, <&kp>;
         };
 
+        layout_toggle: layout_toggle {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <300>;
+            flavor = "tap-preferred";
+            bindings = <&tog>, <&kp>;
+        };
+
         settings_hold_tap: settings_hold_tap {
             compatible = "zmk,behavior-hold-tap";
             label = "SETTINGS_HOLD_TAP";
@@ -238,9 +249,9 @@
             display-name = "Win-Base";
             bindings = <
                 &kp Q                    &kp W          &kp E          &kp R                  &kp T                  &kp Y                   &kp U            &kp I             &kp O             &kp P
-                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 6 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 8 MINUS
+                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 7 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
                 &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &kp V                  &kp B                  &lt_clip_toggle L_CLIP_STUDIO PRINTSCREEN &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
-                &kp LCTRL                &kp LGUI       &kp LALT       &mt LSHFT LANGUAGE_1   &lt 2 SPACE            &lt 4 LANGUAGE_2        &lt_num 6 ENTER  &kp JP_AT         &kp BSPC          &settings_hold_tap L_SETTINGS 0 &kp DEL
+                &kp LCTRL                &kp LGUI       &kp LALT       &mt LSHFT LANGUAGE_1   &lt 3 SPACE            &lt 5 LANGUAGE_2        &lt_num 7 ENTER  &layout_toggle L_ONISHI JP_AT &kp BSPC          &settings_hold_tap L_SETTINGS 0 &kp DEL
             >;
         };
 
@@ -248,23 +259,33 @@
             display-name = "Mac-Base";
             bindings = <
                 &kp Q                    &kp W          &kp E          &kp R                  &kp T                  &kp Y                   &kp U            &kp I             &kp O             &kp P
-                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 7 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 8 MINUS
+                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 8 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
                 &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &kp V                  &kp B                  &mac_ime                &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
-                &kp LCTRL                &kp LEFT_ALT   &kp LEFT_GUI   &mt LSHFT LANGUAGE_1   &lt 3 SPACE            &lt 5 LANGUAGE_2        &lt_num 7 ENTER  &kp LEFT_BRACKET  &kp BSPC          &mac_settings_hold_tap L_MAC_SETTINGS 0 &kp DEL
+                &kp LCTRL                &kp LEFT_ALT   &kp LEFT_GUI   &mt LSHFT LANGUAGE_1   &lt 4 SPACE            &lt 6 LANGUAGE_2        &lt_num 8 ENTER  &kp LEFT_BRACKET  &kp BSPC          &mac_settings_hold_tap L_MAC_SETTINGS 0 &kp DEL
             >;
         };
 
-        Win-Fnc { // layer 2
+        Onishi-JIS { // layer 2
+            display-name = "Onishi-JIS";
+            bindings = <
+                &kp Q                    &kp L          &kp U          &kp COMMA              &kp DOT                &kp F                   &kp W            &kp R             &kp Y             &kp P
+                &kp E                    &kp I          &kp A          &kp O                  &lt 9 JP_MINUS         &kp K                   &kp T            &kp N             &kp S             &kp H
+                &trans                   &kp X          &kp C          &kp V                  &kp JP_SEMI            &trans                  &kp G            &kp D             &kp M             &kp J             &lt L_AML B
+                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans           &trans            &trans            &trans            &trans
+            >;
+        };
+
+        Win-Fnc { // layer 3
             display-name = "Win-Fnc";
             bindings = <
                 &kp LC(A)                &kp LC(X)      &kp LC(C)      &kp LC(V)              &kp LC(F)              &kp JP_LT               &kp JP_GT        &kp JP_CARET      &kp JP_PRCNT      &kp JP_YEN
                 &kp TAB                  &kp LEFT_ALT   &kp LS(TAB)    &mkp MB1               &mkp MB2               &kp JP_LPAR             &kp JP_RPAR      &kp JP_AT         &kp JP_AMPS       &kp JP_DQT
                 &kp LEFT_SHIFT           &trans         &trans         &swapper               &mkp MB3               &trans                  &kp JP_LBKT      &kp JP_RBKT       &kp JP_EXCL       &kp JP_QMARK &kp JP_SQT
-                &kp LCTRL                &trans         &trans         &trans                 &trans                 &trans                  &trans           &trans            &kp BACKSPACE     &kp JP_DLLR &kp JP_HASH
+                &kp LCTRL                &trans         &trans         &trans                 &trans                 &trans                  &trans           &kp JP_SLASH      &kp BACKSPACE     &kp JP_DLLR &kp JP_HASH
             >;
         };
 
-        Mac-Fnc { // layer 3
+        Mac-Fnc { // layer 4
             display-name = "Mac-Fnc";
             bindings = <
                 &kp LG(A)                &kp LG(X)      &kp LG(C)      &kp LG(V)              &kp LG(F)              &kp LS(COMMA)           &kp LS(DOT)      &kp LS(N6)        &kp LS(N5)        &kp BACKSLASH
@@ -274,17 +295,17 @@
             >;
         };
 
-        Win-Common { // layer 4
+        Win-Common { // layer 5
             display-name = "Win-Common";
             bindings = <
-                &kp ESC                  &ime_tog       &kp GRAVE      &kp LG(UP_ARROW)       &kp LA(UP_ARROW)       &kp LC(W)               &kp LA(LEFT_ARROW) &mkp MB3         &kp LA(RIGHT_ARROW) &kp HOME
+                &kp ESC                  &ime_tog       &kp JP_GRAVE      &kp LG(UP_ARROW)       &kp LA(UP_ARROW)       &kp LC(W)               &kp LA(LEFT_ARROW) &mkp MB3         &kp LA(RIGHT_ARROW) &kp HOME
                 &kp TAB                  &kp LEFT_ALT   &kp LS(TAB)    &kp LG(LEFT_ARROW)     &kp LG(RIGHT_ARROW)    &kp LC(PAGE_UP)         &mkp MB1           &kp UP_ARROW     &mkp MB2            &kp PAGE_UP
                 &kp LSHFT                &trans         &trans         &kp LG(DOWN_ARROW)     &kp LA(DOWN_ARROW)     &kp LG(LS(S))           &kp LC(PAGE_DOWN)  &kp LEFT_ARROW   &kp DOWN_ARROW      &kp RIGHT_ARROW &kp PAGE_DOWN
                 &kp LCTRL                &trans         &trans         &trans                 &trans                 &trans                  &trans             &kp LC(T)        &trans              &trans        &kp END
             >;
         };
 
-        Mac-Common { // layer 5
+        Mac-Common { // layer 6
             display-name = "Mac-Common";
             bindings = <
                 &kp ESC                  &mac_ime       &kp GRAVE      &kp LC(UP_ARROW)       &kp LG(UP_ARROW)       &kp LG(W)               &kp LG(LEFT_ARROW) &mkp MB3         &kp LG(RIGHT_ARROW) &kp HOME
@@ -294,7 +315,7 @@
             >;
         };
 
-        Num_Scroll { // layer 6
+        Num_Scroll { // layer 7
             bindings = <
                     &kp F1                   &kp F2         &kp F3         &kp F4                 &kp F5                 &kp JP_PLUS             &kp N7            &kp N8            &kp N9            &kp JP_MINUS
                     &kp F6                   &kp JP_HASH         &kp JP_LBRC    &kp JP_RBRC            &kp JP_COLON           &kp JP_EQUAL            &kp N4            &kp N5            &kp N6            &kp JP_SEMI
@@ -303,7 +324,7 @@
             >;
         };
 
-        Mac_Num_Scroll { // layer 7
+        Mac_Num_Scroll { // layer 8
             display-name = "Mac-Num";
             bindings = <
                     &kp F1                   &kp F2         &kp F3         &kp F4                 &kp F5                 &kp LS(EQUAL)           &kp N7            &kp N8            &kp N9            &kp MINUS
@@ -313,16 +334,16 @@
             >;
         };
 
-        V_Scroll { // layer 8
+        V_Scroll { // layer 9
             bindings = <
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans
-                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &mo 6             &trans
+                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &mo 7             &trans
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans        &trans
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans        &trans
             >;
         };
 
-        CLIP_STUDIO { // layer 9: Windows/JIS CLIP STUDIO PAINT shortcuts
+        CLIP_STUDIO { // layer 10: Windows/JIS CLIP STUDIO PAINT shortcuts
             display-name = "CLIP_STUDIO";
             bindings = <
                 &kp LC(Z)         &kp LC(Y)         &kp LC(T)         &kp LC(LS(N))     &kp F13           &trans             &trans       &trans       &trans       &trans
@@ -332,7 +353,7 @@
             >;
         };
 
-        Settings { // layer 10
+        Settings { // layer 11
             display-name = "Settings";
             bindings = <
                 &tog L_AML_ON /* AML ON */ &aml_toggle_td &tog L_CLIP_STUDIO &trans              &trans                 &bt BT_SEL 0            &bt BT_SEL 1      &bt BT_SEL 2      &bt BT_SEL 3      &bt BT_SEL 4
@@ -342,17 +363,17 @@
             >;
         };
 
-        AML { // layer 11
+        AML { // layer 12
             display-name = "AML";
             bindings = <
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &msc SCRL_UP      &trans
-                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &mkp MB1          &mkp MB1          &mkp MB2          &lt 8 RA(LA(A))
+                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &mkp MB1          &mkp MB1          &mkp MB2          &lt 9 RA(LA(A))
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &mkp MB3      &trans
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans        &trans
             >;
         };
 
-        AML-On { // layer 12 — AML自動発動を有効にするフラグレイヤー（キーはすべてtrans）
+        AML-On { // layer 13 — AML自動発動を有効にするフラグレイヤー（キーはすべてtrans）
             display-name = "AML-On";
             bindings = <
                 &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans
@@ -362,7 +383,7 @@
             >;
         };
 
-        Mac-Settings { // layer 13
+        Mac-Settings { // layer 14
             display-name = "Mac-Settings";
             bindings = <
                 &tog L_AML_ON /* AML ON */ &mac_aml_toggle_td &tog L_CLIP_STUDIO &trans           &trans                 &bt BT_SEL 0            &bt BT_SEL 1      &bt BT_SEL 2      &bt BT_SEL 3      &bt BT_SEL 4

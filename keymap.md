@@ -1,11 +1,13 @@
 # AroundFortyRB キーマップ
 
-`config/AroundForty-RB.keymap` から生成した物理配置表です。WinはJIS、MacはUS配列を前提とします。
+`config/AroundForty-RB.keymap` から生成した物理配置表です。WinとOnishi-JISはJIS、MacはUS配列を前提とします。
 
 太字は長押し、カンマの後はタップの動作です。数字はレイヤー番号、`trans` は下位レイヤーの動作を使います。
-Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、長押しでSettingsです。AML OFFでもクリスタとOS配列は維持します。
+Win-BaseではR3C0の `@` を長押しするとOnishi-JISに切り替わり、もう一度長押しするとWin-Baseに戻ります。Onishi-JISの透過キーはWin-Baseの動作を引き継ぎます。
 
-左LEDはクリスタONで紫、右LEDはAML自動ONの待機中に緑、マウスレイヤー動作中に水色、各OFF時は消灯します。詳細は[左右の状態LED](docs/status-led.md)を参照してください。
+Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、長押しでSettingsです。AML OFFでもクリスタと入力配列は維持します。
+
+左LEDはクリスタONで紫です。右LEDは大西配列中に黄色、通常配列ではAML自動ONの待機中に緑、マウスレイヤー動作中に水色です。詳細は[左右の状態LED](docs/status-led.md)を参照してください。
 
 ### 物理座標
 
@@ -23,18 +25,27 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | W | E | R | T |  | 中心 |  | Y | U | I | O | P |
-| **LCTRL**,A | S | **`6`**,D | F | G |  | 中心 |  | H | J | K | L | **`8`**,- |
-| **LEFT_SHIFT**,Z | X | C | V | B | **tog(`9`)**,PRINTSCREEN | 中心 | @ | N | M | , | . | **`11`**,/ |
-| LCTRL | LGUI | LALT | **LSHFT**,LANGUAGE_1 | **`2`**,SPACE | **`4`**,LANGUAGE_2 | 中心 | BSPC | **`6`**,ENTER |  |  | **`10`**,AML切替 | DEL |
+| **LCTRL**,A | S | **`7`**,D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
+| **LEFT_SHIFT**,Z | X | C | V | B | **tog(`10`)**,PRINTSCREEN | 中心 | **tog(`2`)**,@ | N | M | , | . | **`12`**,/ |
+| LCTRL | LGUI | LALT | **LSHFT**,LANGUAGE_1 | **`3`**,SPACE | **`5`**,LANGUAGE_2 | 中心 | BSPC | **`7`**,ENTER |  |  | **`11`**,AML切替 | DEL |
 
 ### Mac-Base Physical Layout
 
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | W | E | R | T |  | 中心 |  | Y | U | I | O | P |
-| **LCTRL**,A | S | **`7`**,D | F | G |  | 中心 |  | H | J | K | L | **`8`**,- |
-| **LEFT_SHIFT**,Z | X | C | V | B | mac_ime | 中心 | [ | N | M | , | . | **`11`**,/ |
-| LCTRL | LEFT_ALT | LEFT_GUI | **LSHFT**,LANGUAGE_1 | **`3`**,SPACE | **`5`**,LANGUAGE_2 | 中心 | BSPC | **`7`**,ENTER |  |  | **`13`**,AML切替 | DEL |
+| **LCTRL**,A | S | **`8`**,D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
+| **LEFT_SHIFT**,Z | X | C | V | B | mac_ime | 中心 | [ | N | M | , | . | **`12`**,/ |
+| LCTRL | LEFT_ALT | LEFT_GUI | **LSHFT**,LANGUAGE_1 | **`4`**,SPACE | **`6`**,LANGUAGE_2 | 中心 | BSPC | **`8`**,ENTER |  |  | **`14`**,AML切替 | DEL |
+
+### Onishi-JIS Physical Layout
+
+| 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
+| --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
+| Q | L | U | , | . |  | 中心 |  | F | W | R | Y | P |
+| E | I | A | O | **`9`**,- |  | 中心 |  | K | T | N | S | H |
+| trans | X | C | V | ; | trans | 中心 | trans | G | D | M | J | **`12`**,B |
+| trans | trans | trans | trans | trans | trans | 中心 | trans | trans |  |  | trans | trans |
 
 ### Win-Fnc Physical Layout
 
@@ -42,7 +53,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | LC(A) | LC(X) | LC(C) | LC(V) | LC(F) |  | 中心 |  | < | > | ^ | % | ¥ |
 | TAB | LEFT_ALT | LS(TAB) | mkp(MB1) | mkp(MB2) |  | 中心 |  | ( | ) | @ | & | " |
-| LEFT_SHIFT | trans | trans | swapper | mkp(MB3) | trans | 中心 | trans | [ | ] | ! | ? | ' |
+| LEFT_SHIFT | trans | trans | swapper | mkp(MB3) | trans | 中心 | / | [ | ] | ! | ? | ' |
 | LCTRL | trans | trans | trans | trans | trans | 中心 | BSPC | trans |  |  | $ | # |
 
 ### Mac-Fnc Physical Layout
@@ -95,7 +106,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | trans | trans |
-| trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | **`6`** | trans |
+| trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | **`7`** | trans |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans | trans | trans | trans | trans |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans |  |  | trans | trans |
 
@@ -105,14 +116,14 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | LC(Z) | LC(Y) | LC(T) | LC(LS(N)) | F13 |  | 中心 |  | trans | trans | trans | trans | trans |
 | LCTRL | B | P | E | C |  | 中心 |  | trans | trans | trans | trans | trans |
-| LSHFT | M | R | LC(LALT) | LC(SPACE) | **tog(`9`)**,LA(JP_LBKT) | 中心 | trans | trans | trans | trans | trans | trans |
+| LSHFT | M | R | LC(LALT) | LC(SPACE) | **tog(`10`)**,LA(JP_LBKT) | 中心 | trans | trans | trans | trans | trans | trans |
 | DELETE | LC(D) | LALT | ENTER | SPACE | LA(JP_RBKT) | 中心 | trans | trans |  |  | trans | trans |
 
 ### Settings Physical Layout
 
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
-| tog(`12`) | aml_toggle_td | tog(`9`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
+| tog(`13`) | aml_toggle_td | tog(`10`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
 | trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | trans | trans |
 | trans | trans | trans | trans | trans | to(`0`) | 中心 | studio_unlock | trans | trans | trans | trans | bt(BT_CLR) |
 | trans | trans | trans | trans | trans | to(`1`) | 中心 | bootloader | sys_reset |  |  | trans | bt(BT_CLR_ALL) |
@@ -122,7 +133,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | msc(SCRL_UP) | trans |
-| trans | trans | trans | trans | trans |  | 中心 |  | trans | mkp(MB1) | mkp(MB1) | mkp(MB2) | **`8`**,RA(LA(A)) |
+| trans | trans | trans | trans | trans |  | 中心 |  | trans | mkp(MB1) | mkp(MB1) | mkp(MB2) | **`9`**,RA(LA(A)) |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans | trans | trans | mkp(MB3) | trans |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans |  |  | trans | trans |
 
@@ -139,7 +150,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
-| tog(`12`) | mac_aml_toggle_td | tog(`9`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
+| tog(`13`) | mac_aml_toggle_td | tog(`10`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
 | trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | trans | trans |
 | trans | trans | trans | trans | trans | to(`0`) | 中心 | studio_unlock | trans | trans | trans | trans | bt(BT_CLR) |
 | trans | trans | trans | trans | trans | to(`1`) | 中心 | bootloader | sys_reset |  |  | trans | bt(BT_CLR_ALL) |
