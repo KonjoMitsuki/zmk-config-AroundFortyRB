@@ -269,7 +269,7 @@
             display-name = "Onishi-JIS";
             bindings = <
                 &kp Q                    &kp L          &kp U          &kp COMMA              &kp DOT                &kp F                   &kp W            &kp R             &kp Y             &kp P
-                &kp E                    &kp I          &kp A          &kp O                  &lt 9 JP_MINUS         &kp K                   &kp T            &kp N             &kp S             &kp H
+                &mt_a_ctrl LCTRL E       &kp I          &lt_typ 7 A      &kp O                  &kp JP_MINUS           &kp K                   &kp T            &kp N             &kp S             &lt 9 H
                 &trans                   &kp X          &kp C          &kp V                  &kp JP_SEMI            &trans                  &kp G            &kp D             &kp M             &kp J             &lt L_AML B
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans           &trans            &trans            &trans            &trans
             >;

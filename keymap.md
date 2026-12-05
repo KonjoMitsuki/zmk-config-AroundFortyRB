@@ -43,7 +43,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | L | U | , | . |  | 中心 |  | F | W | R | Y | P |
-| E | I | A | O | **`9`**,- |  | 中心 |  | K | T | N | S | H |
+| **LCTRL**,E | I | **`7`**,A | O | - |  | 中心 |  | K | T | N | S | **`9`**,H |
 | trans | X | C | V | ; | trans | 中心 | trans | G | D | M | J | **`12`**,B |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans |  |  | trans | trans |
 
