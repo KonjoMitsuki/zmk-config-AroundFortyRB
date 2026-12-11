@@ -25,8 +25,8 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | W | E | R | T |  | 中心 |  | Y | U | I | O | P |
-| **LCTRL**,A | S | **`7`**,D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
-| **LEFT_SHIFT**,Z | X | C | V | B | **tog(`10`)**,PRINTSCREEN | 中心 | **tog(`2`)**,@ | N | M | , | . | **`12`**,/ |
+| **LCTRL**,A | S | D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
+| **LEFT_SHIFT**,Z | X | C | **`7`**,V | B | **tog(`10`)**,PRINTSCREEN | 中心 | **tog(`2`)**,@ | N | M | , | . | **`12`**,/ |
 | LCTRL | LGUI | LALT | **LSHFT**,LANGUAGE_1 | **`3`**,SPACE | **`5`**,LANGUAGE_2 | 中心 | BSPC | **`7`**,ENTER |  |  | **`11`**,AML切替 | DEL |
 
 ### Mac-Base Physical Layout
@@ -34,8 +34,8 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | W | E | R | T |  | 中心 |  | Y | U | I | O | P |
-| **LCTRL**,A | S | **`8`**,D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
-| **LEFT_SHIFT**,Z | X | C | V | B | mac_ime | 中心 | [ | N | M | , | . | **`12`**,/ |
+| **LCTRL**,A | S | D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
+| **LEFT_SHIFT**,Z | X | C | **`8`**,V | B | mac_ime | 中心 | [ | N | M | , | . | **`12`**,/ |
 | LCTRL | LEFT_ALT | LEFT_GUI | **LSHFT**,LANGUAGE_1 | **`4`**,SPACE | **`6`**,LANGUAGE_2 | 中心 | BSPC | **`8`**,ENTER |  |  | **`14`**,AML切替 | DEL |
 
 ### Onishi-JIS Physical Layout
@@ -43,8 +43,8 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | L | U | , | . |  | 中心 |  | F | W | R | Y | P |
-| **LCTRL**,E | I | **`7`**,A | O | - |  | 中心 |  | K | T | N | S | **`9`**,H |
-| trans | X | C | V | ; | trans | 中心 | trans | G | D | M | J | **`12`**,B |
+| **LCTRL**,E | I | A | O | - |  | 中心 |  | K | T | N | S | **`9`**,H |
+| trans | X | C | **`7`**,V | ; | trans | 中心 | trans | G | D | M | J | **`12`**,B |
 | trans | trans | trans | trans | trans | trans | 中心 | trans | trans |  |  | trans | trans |
 
 ### Win-Fnc Physical Layout
@@ -89,8 +89,8 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | F1 | F2 | F3 | F4 | F5 |  | 中心 |  | + | 7 | 8 | 9 | - |
 | F6 | # | { | } | : |  | 中心 |  | = | 4 | 5 | 6 | ; |
-| F7 | _ | &#96; | ~ | &#124; | trans | 中心 | & | * | 1 | 2 | 3 | , |
-| LCTRL | F8 | F9 | F10 | F11 | F12 | 中心 | BSPC | ENTER |  |  | 0 | _ |
+| F7 | _ | &#96; | ~ | &#124; | trans | 中心 | & | * | 1 | 2 | 3 | 0 |
+| LCTRL | F8 | F9 | F10 | F11 | F12 | 中心 | BSPC | ENTER |  |  | , | _ |
 
 ### Mac_Num_Scroll Physical Layout
 
@@ -98,8 +98,8 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | F1 | F2 | F3 | F4 | F5 |  | 中心 |  | + | 7 | 8 | 9 | - |
 | F6 | # | { | } | : |  | 中心 |  | = | 4 | 5 | 6 | ; |
-| F7 | _ | &#96; | ~ | &#124; | trans | 中心 | & | * | 1 | 2 | 3 | , |
-| LCTRL | F8 | F9 | F10 | F11 | F12 | 中心 | BSPC | ENTER |  |  | 0 | _ |
+| F7 | _ | &#96; | ~ | &#124; | trans | 中心 | & | * | 1 | 2 | 3 | 0 |
+| LCTRL | F8 | F9 | F10 | F11 | F12 | 中心 | BSPC | ENTER |  |  | , | _ |
 
 ### V_Scroll Physical Layout
 

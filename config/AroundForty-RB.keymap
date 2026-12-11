@@ -249,8 +249,8 @@
             display-name = "Win-Base";
             bindings = <
                 &kp Q                    &kp W          &kp E          &kp R                  &kp T                  &kp Y                   &kp U            &kp I             &kp O             &kp P
-                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 7 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
-                &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &kp V                  &kp B                  &lt_clip_toggle L_CLIP_STUDIO PRINTSCREEN &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
+                &mt_a_ctrl LCTRL A       &kp S          &kp D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
+                &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &lt_typ 7 V                  &kp B                  &lt_clip_toggle L_CLIP_STUDIO PRINTSCREEN &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
                 &kp LCTRL                &kp LGUI       &kp LALT       &mt LSHFT LANGUAGE_1   &lt 3 SPACE            &lt 5 LANGUAGE_2        &lt_num 7 ENTER  &layout_toggle L_ONISHI JP_AT &kp BSPC          &settings_hold_tap L_SETTINGS 0 &kp DEL
             >;
         };
@@ -259,8 +259,8 @@
             display-name = "Mac-Base";
             bindings = <
                 &kp Q                    &kp W          &kp E          &kp R                  &kp T                  &kp Y                   &kp U            &kp I             &kp O             &kp P
-                &mt_a_ctrl LCTRL A       &kp S          &lt_typ 8 D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
-                &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &kp V                  &kp B                  &mac_ime                &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
+                &mt_a_ctrl LCTRL A       &kp S          &kp D      &kp F                  &kp G                  &kp H                   &kp J            &kp K             &kp L             &lt 9 MINUS
+                &mt_z_shift LEFT_SHIFT Z &kp X          &kp C          &lt_typ 8 V                  &kp B                  &mac_ime                &kp N            &kp M             &kp COMMA         &kp DOT   &lt L_AML SLASH
                 &kp LCTRL                &kp LEFT_ALT   &kp LEFT_GUI   &mt LSHFT LANGUAGE_1   &lt 4 SPACE            &lt 6 LANGUAGE_2        &lt_num 8 ENTER  &kp LEFT_BRACKET  &kp BSPC          &mac_settings_hold_tap L_MAC_SETTINGS 0 &kp DEL
             >;
         };
@@ -269,8 +269,8 @@
             display-name = "Onishi-JIS";
             bindings = <
                 &kp Q                    &kp L          &kp U          &kp COMMA              &kp DOT                &kp F                   &kp W            &kp R             &kp Y             &kp P
-                &mt_a_ctrl LCTRL E       &kp I          &lt_typ 7 A      &kp O                  &kp JP_MINUS           &kp K                   &kp T            &kp N             &kp S             &lt 9 H
-                &trans                   &kp X          &kp C          &kp V                  &kp JP_SEMI            &trans                  &kp G            &kp D             &kp M             &kp J             &lt L_AML B
+                &mt_a_ctrl LCTRL E       &kp I          &kp A      &kp O                  &kp JP_MINUS           &kp K                   &kp T            &kp N             &kp S             &lt 9 H
+                &trans                   &kp X          &kp C          &lt_typ 7 V                  &kp JP_SEMI            &trans                  &kp G            &kp D             &kp M             &kp J             &lt L_AML B
                 &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans           &trans            &trans            &trans            &trans
             >;
         };
@@ -319,8 +319,8 @@
             bindings = <
                     &kp F1                   &kp F2         &kp F3         &kp F4                 &kp F5                 &kp JP_PLUS             &kp N7            &kp N8            &kp N9            &kp JP_MINUS
                     &kp F6                   &kp JP_HASH         &kp JP_LBRC    &kp JP_RBRC            &kp JP_COLON           &kp JP_EQUAL            &kp N4            &kp N5            &kp N6            &kp JP_SEMI
-                    &kp F7                   &kp JP_UNDER         &kp JP_GRAVE   &kp JP_TILDE           &kp JP_PIPE            &trans                  &kp JP_AST        &kp N1            &kp N2            &kp N3          &kp COMMA
-                    &kp LCTRL                &kp F8         &kp F9         &kp F10                &kp F11                &kp F12                 &kp ENTER         &kp JP_AMPS       &kp BSPC          &kp N0        &kp JP_UNDER
+                    &kp F7                   &kp JP_UNDER         &kp JP_GRAVE   &kp JP_TILDE           &kp JP_PIPE            &trans                  &kp JP_AST        &kp N1            &kp N2            &kp N3          &kp N0
+                    &kp LCTRL                &kp F8         &kp F9         &kp F10                &kp F11                &kp F12                 &kp ENTER         &kp JP_AMPS       &kp BSPC          &kp COMMA        &kp JP_UNDER
             >;
         };
 
@@ -329,8 +329,8 @@
             bindings = <
                     &kp F1                   &kp F2         &kp F3         &kp F4                 &kp F5                 &kp LS(EQUAL)           &kp N7            &kp N8            &kp N9            &kp MINUS
                     &kp F6                   &kp LS(N3)     &kp LS(LEFT_BRACKET) &kp LS(RIGHT_BRACKET) &kp LS(SEMICOLON)  &kp EQUAL               &kp N4            &kp N5            &kp N6            &kp SEMICOLON
-                    &kp F7                   &kp LS(MINUS)  &kp GRAVE      &kp LS(GRAVE)          &kp LS(BACKSLASH)      &trans                  &kp LS(N8)            &kp N1         &kp N2            &kp N3          &kp COMMA
-                    &kp LCTRL                &kp F8         &kp F9         &kp F10                &kp F11                &kp F12             &kp ENTER         &kp LS(N7)        &kp BSPC          &kp N0          &kp LS(MINUS)
+                    &kp F7                   &kp LS(MINUS)  &kp GRAVE      &kp LS(GRAVE)          &kp LS(BACKSLASH)      &trans                  &kp LS(N8)            &kp N1         &kp N2            &kp N3          &kp N0
+                    &kp LCTRL                &kp F8         &kp F9         &kp F10                &kp F11                &kp F12             &kp ENTER         &kp LS(N7)        &kp BSPC          &kp COMMA          &kp LS(MINUS)
             >;
         };
 
