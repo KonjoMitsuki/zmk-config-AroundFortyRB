@@ -35,7 +35,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | Q | W | E | R | T |  | 中心 |  | Y | U | I | O | P |
 | **LCTRL**,A | S | D | F | G |  | 中心 |  | H | J | K | L | **`9`**,- |
-| **LEFT_SHIFT**,Z | X | C | **`8`**,V | B | mac_ime | 中心 | [ | N | M | , | . | **`12`**,/ |
+| **LEFT_SHIFT**,Z | X | C | **`8`**,V | B | mac_ime | 中心 | @ | N | M | , | . | **`12`**,/ |
 | LCTRL | LEFT_ALT | LEFT_GUI | **LSHFT**,LANGUAGE_1 | **`4`**,SPACE | **`6`**,LANGUAGE_2 | 中心 | BSPC | **`8`**,ENTER |  |  | **`14`**,AML切替 | DEL |
 
 ### Onishi-JIS Physical Layout
