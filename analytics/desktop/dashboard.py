@@ -224,6 +224,10 @@ class Dashboard(QWidget):
         item = QListWidgetItem(title)
         item.setToolTip(title)
         item.setData(Qt.UserRole, number)
+        for row_index in range(self.layer.count()):
+            if self.layer.item(row_index).data(Qt.UserRole) > number:
+                self.layer.insertItem(row_index, item)
+                return
         self.layer.addItem(item)
 
     def _timing(self):
@@ -283,7 +287,7 @@ class Dashboard(QWidget):
         self.data = data
         for i in sorted(data["layers"]):
             if all(self.layer.item(j).data(Qt.UserRole) != i for j in range(self.layer.count())):
-                self.add_layer(i, "旧版")
+                self.add_layer(i, self.profile.legacy_layers.get(i, "不明なレイヤー"))
         self.refresh()
 
     def refresh(self):

@@ -3,7 +3,7 @@
 Position indices and layer column order are persistent. Change layout_id if
 either changes. Coordinates are physical grid units, not screen pixels.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 
 
@@ -28,6 +28,7 @@ class Profile:
     bindings: dict[int, tuple[int, int]]
     shifted: dict[int, tuple[int | None, int | None]]
     pair: tuple[int, int]
+    legacy_layers: dict[int, str] = field(default_factory=dict)
 
     def __post_init__(self):
         if not self.product or not re.fullmatch("[0-9A-F]{8}", self.vid + self.pid) or len(self.vid) != 4:

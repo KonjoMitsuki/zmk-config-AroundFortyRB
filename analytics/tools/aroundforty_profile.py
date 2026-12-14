@@ -79,4 +79,9 @@ DEFAULT = Profile(
     vid="1D50", pid="615E", keys=KEYS,
     layers={0: "Win-Base", 2: "Win-Fnc", 4: "Win-Common", 6: "Num"},
     bindings=BINDINGS, shifted=SHIFTED, pair=(0, 1),
+    legacy_layers={
+        1: "Mac-Base", 3: "Mac-Fnc", 5: "Mac-Common", 7: "Mac-Num",
+        8: "V_Scroll", 9: "CLIP_STUDIO", 10: "Settings", 11: "AML",
+        12: "AML-On", 13: "Mac-Settings",
+    },
 )
