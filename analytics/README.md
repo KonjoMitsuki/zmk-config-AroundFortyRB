@@ -1,5 +1,9 @@
 # AroundForty RB の打鍵分析
 
+Windows アプリ [Keyscope](desktop/README.md) に計測、保存、統合、ダッシュボードをまとめました。保存先は PC 内または任意のフォルダです。OneDrive は任意です。[ビルドと機種追加](desktop/DEVELOPMENT.md)
+
+## 旧版のコマンドラインツールと Web ダッシュボード
+
 通常版の AroundForty RB を USB 有線または Bluetooth LE で使うときに、Windows で打鍵を集計します。通常版を使っている場合、ファームウェアの書き換えは不要です。COM ポート、pyserial、Studio のアンロックも使いません。
 
 ## 初回の起動と移行

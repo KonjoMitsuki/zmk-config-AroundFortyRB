@@ -20,10 +20,13 @@ from uuid import uuid4
 
 from read_poc import validate_recent
 import usb_statistics as usb
+from aroundforty_profile import DEFAULT
 
 CAPTURE_FORMAT = "aroundforty-recent-capture"
 # Keep the original USB format readable by existing installations.
 WINDOWS_FORMATS = {"usb": usb.FORMAT, "ble": "aroundforty-windows-ble"}
+GENERIC_FORMATS = {"usb": "keyscope-windows-usb", "ble": "keyscope-windows-ble"}
+ROUTES = {name: route for formats in (WINDOWS_FORMATS, GENERIC_FORMATS) for route, name in formats.items()}
 LABELS = {"usb": "USB", "ble": "Bluetooth LE"}
 HISTORY_FILENAME = "analytics-dashboard.json"
 SCHEMA = """
@@ -67,6 +70,8 @@ FROM (
     FROM presses
 )
 WHERE sequence > previous + 1;
+"""
+INCOMING = """
 CREATE TEMP TABLE incoming (
     sequence INTEGER PRIMARY KEY, uptime_ms INTEGER NOT NULL,
     position INTEGER NOT NULL, source INTEGER NOT NULL, layer_id INTEGER
@@ -120,30 +125,35 @@ def save_capture(directory, recent):
     return path
 
 
-def load_capture(path):
+def load_capture(path, profile=DEFAULT):
+    limit = max(128 * 1024, 12 * profile.size ** 2 + 1024 * profile.size)
     with path.open("rb") as handle:
-        raw = handle.read(128 * 1024 + 1)
-    if len(raw) > 128 * 1024:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
         raise ValueError(f"{path.name}: capture is too large")
     try:
         doc = json.loads(raw)
-        if (not isinstance(doc, dict) or doc.get("format") not in (CAPTURE_FORMAT, *WINDOWS_FORMATS.values())
+        if (not isinstance(doc, dict) or doc.get("format") not in (CAPTURE_FORMAT, *ROUTES)
                 or type(doc.get("version")) is not int or doc["version"] != 1
                 or not isinstance(doc.get("id"), str) or not re.fullmatch("[a-f0-9]{32}", doc["id"])):
             raise ValueError("invalid capture header")
+        if doc.get("physical_layout_id", DEFAULT.layout_id) != profile.layout_id:
+            raise ValueError("different keyboard layout")
         timestamp = datetime.fromisoformat(doc["captured_at"])
         if timestamp.utcoffset() != timezone.utc.utcoffset(None):
             raise ValueError("capture time must be UTC")
-        if doc["format"] in WINDOWS_FORMATS.values():
+        if doc["format"] in ROUTES:
             started = datetime.fromisoformat(doc["started_at"])
             if (started.utcoffset() != timezone.utc.utcoffset(None)
                     or type(doc["revision"]) is not int or not 0 < doc["revision"] < 2**63):
                 raise ValueError("invalid Windows session")
-            doc["transport"] = next(k for k, fmt in WINDOWS_FORMATS.items() if fmt == doc["format"])
-            usb.validate_stats(doc["stats"])
+            doc["transport"] = ROUTES[doc["format"]]
+            usb.validate_stats(doc["stats"], profile)
             return doc["id"], timestamp.isoformat(timespec="microseconds"), doc, hashlib.sha256(raw).hexdigest()
+        if profile.layout_id != DEFAULT.layout_id:
+            raise ValueError("legacy firmware captures are AroundForty only")
         recent = validate_recent(json.dumps(doc["recent"]))
-        if recent.get("format") in WINDOWS_FORMATS.values() or recent["positions"] != 42:
+        if recent.get("format") in ROUTES or recent["positions"] != 42:
             raise ValueError("expected the AroundForty RB 42-position layout")
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"{path.name}: {error}") from error
@@ -211,7 +221,7 @@ def ingest_windows(db, capture):
 
 def ingest(db, capture):
     capture_id, captured_at, recent, digest = capture
-    if recent.get("format") in WINDOWS_FORMATS.values():
+    if recent.get("format") in ROUTES:
         return ingest_windows(db, capture)
     previous = db.execute("SELECT sha256 FROM captures WHERE id = ?", (capture_id,)).fetchone()
     if previous:
@@ -286,7 +296,7 @@ def build_database(directory, output, *, publishing=False):
     with tempfile.TemporaryDirectory(prefix="aroundforty-db-") as scratch:
         generated = Path(scratch) / "analytics.sqlite3"
         with closing(sqlite3.connect(generated)) as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + INCOMING)
             with db:
                 for path in paths:
                     ingest(db, load_capture(path))
@@ -383,7 +393,8 @@ def export_dashboard(database, output):
 
 
 class Recorder:
-    def __init__(self, directory, interval, logger=None):
+    def __init__(self, directory, interval, logger=None, profile=DEFAULT):
+        self.profile = profile
         self.directory = directory
         self.interval = interval
         self.logger = logger
@@ -394,7 +405,7 @@ class Recorder:
 
     def connect(self, handle, route="usb"):
         self.routes[handle] = route
-        print(f"AroundFortyRB {LABELS[route]} detected.", flush=True)
+        print(f"{self.profile.title} {LABELS[route]} detected.", flush=True)
         log_status(self.logger, "detected", transport=route)
 
     def input(self, handle, make, flags, now):
@@ -406,7 +417,7 @@ class Recorder:
             # A late release from the old endpoint must not interrupt the new one.
             if flags & 1:
                 return
-            capture_id, stats = uuid4().hex, usb.Statistics()
+            capture_id, stats = uuid4().hex, usb.Statistics(self.profile)
         else:
             _, capture_id, stats = self.current
         revision = stats.revision
@@ -416,7 +427,7 @@ class Recorder:
         if switching:
             self.current = (handle, capture_id, stats)
             stats.started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-            print(f"Recording AroundFortyRB via {LABELS[route]}.", flush=True)
+            print(f"Recording {self.profile.title} via {LABELS[route]}.", flush=True)
             log_status(self.logger, "recording", transport=route)
         self.pending[capture_id] = (route, stats)
 
@@ -424,7 +435,7 @@ class Recorder:
         route = self.routes.pop(handle)
         if self.current and self.current[0] == handle:
             self.current = None
-        print(f"AroundFortyRB {LABELS[route]} disconnected.", flush=True)
+        print(f"{self.profile.title} {LABELS[route]} disconnected.", flush=True)
         log_status(self.logger, "disconnected", transport=route)
         self.tick(time.monotonic(), force=True)
 
@@ -440,9 +451,10 @@ class Recorder:
     def flush(self):
         for capture_id, (route, stats) in list(self.pending.items()):
             path = self.directory / "captures" / f"{route}-{capture_id}.json"
-            doc = dict(format=WINDOWS_FORMATS[route], version=1, id=capture_id, revision=stats.revision,
+            formats = WINDOWS_FORMATS if self.profile.layout_id == DEFAULT.layout_id else GENERIC_FORMATS
+            doc = dict(format=formats[route], version=1, id=capture_id, revision=stats.revision,
                        started_at=stats.started, captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
-                       stats=stats.stats)
+                       physical_layout_id=self.profile.layout_id, stats=stats.stats)
             with atomic_output(path) as handle:
                 handle.write(json.dumps(doc, separators=(",", ":")).encode("utf-8") + b"\n")
             del self.pending[capture_id]

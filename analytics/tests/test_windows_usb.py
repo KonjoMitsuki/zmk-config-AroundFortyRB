@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import record_recent as recorder
 import usb_statistics as usb
+from aroundforty_profile import BASE, DEFAULT
 import windows_usb
 
 
@@ -91,12 +92,12 @@ class UsbReports(unittest.TestCase):
     def test_layout_matches_branch(self):
         mapping = Path(__file__).resolve().parents[2] / "tools/around_forty_rb_mapping.json"
         positions = json.loads(mapping.read_text(encoding="utf-8"))["binding_order"]
-        self.assertEqual(usb.LEFT, {i for i, coord in enumerate(positions) if coord.startswith("L")})
-        self.assertEqual(set(usb.BASE.values()), set(range(42)) - {40})
-        self.assertEqual(usb.infer(0x1a, False), (38, 0))
-        self.assertEqual(usb.infer(0xe04b, False), (15, 4))
-        self.assertEqual(usb.infer(0x0b, False), (40, 6))
-        self.assertEqual(usb.infer(0x02, True), (28, 2))
+        self.assertEqual({i for i, k in enumerate(DEFAULT.keys) if k.left}, {i for i, coord in enumerate(positions) if coord.startswith("L")})
+        self.assertEqual(set(BASE.values()), set(range(42)) - {40})
+        self.assertEqual(DEFAULT.resolve(0x1a, False), (38, 0))
+        self.assertEqual(DEFAULT.resolve(0xe04b, False), (15, 4))
+        self.assertEqual(DEFAULT.resolve(0x0b, False), (40, 6))
+        self.assertEqual(DEFAULT.resolve(0x02, True), (28, 2))
 
     def test_timing_and_pair_boundaries_wrap_and_repeat(self):
         stats = usb.Statistics()

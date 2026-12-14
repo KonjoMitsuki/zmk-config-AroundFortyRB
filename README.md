@@ -72,7 +72,7 @@ python3 tools/zmk_keymap_physical.py --src config/AroundForty-RB.keymap --out ke
 
 ## Keyboard Analytics
 
-通常版の AroundForty RB を USB 有線または Bluetooth LE で使うときに、Windows で打鍵統計を記録します。[起動・移行手順](analytics/README.md)に沿って、OneDrive の過去データと一緒に[ダッシュボード](analytics/dashboard/index.html)で確認できます。位置・左右・レイヤーは Win-Base（JIS）の出力から推定します。
+Windows アプリ [Keyscope](analytics/desktop/README.md) で USB・Bluetooth LE の打鍵計測、記録、履歴の統合、ダッシュボード表示まで行えます。保存先はこの PC または任意のフォルダです。[ビルドと機種追加](analytics/desktop/DEVELOPMENT.md) · [旧版ツール](analytics/README.md)
 
 旧ファームウェア版の資料
 

@@ -34,7 +34,7 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $python -PathType Leaf)
 
 $runtime = Join-Path $localRoot 'recorder'
 New-Item -ItemType Directory -Path $runtime -Force | Out-Null
-foreach ($name in @('read_poc.py', 'record_recent.py', 'usb_statistics.py', 'windows_usb.py')) {
+foreach ($name in @('read_poc.py', 'record_recent.py', 'usb_statistics.py', 'keyboard_profile.py', 'aroundforty_profile.py', 'windows_usb.py')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $runtime -Force
 }
 

@@ -21,6 +21,15 @@ jobs:
       - run: python -B -m unittest discover -s analytics/tests -v
       - run: python -B analytics/tools/record_recent.py check
 
+      - name: Build and test Keyscope
+        shell: powershell
+        run: ./analytics/desktop/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keyscope-Windows-x64
+          path: |
+            build/Keyscope.exe
+            analytics/desktop/README.md
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

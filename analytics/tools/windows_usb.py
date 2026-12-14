@@ -6,37 +6,46 @@ import re
 import sys
 import time
 from uuid import UUID
+from functools import lru_cache
+
+from aroundforty_profile import DEFAULT
 
 
-USB_MODEL = re.compile(r"VID_1D50&PID_615E&MI_[0-9A-F]{2}")
-# BLE HID service, Bluetooth SIG vendor namespace, and ZMK's PnP ID.
-BLE_MODEL = re.compile(r"\{00001812-0000-1000-8000-00805F9B34FB\}_DEV_VID&011D50_PID&615E"
-                       r"_REV&[0-9A-F]{4}_([0-9A-F]{12})")
+@lru_cache(maxsize=16)
+def models(vid, pid):
+    usb = re.compile(rf"VID_{vid}&PID_{pid}&MI_[0-9A-F]{{2}}")
+    ble = re.compile(r"\{00001812-0000-1000-8000-00805F9B34FB\}_DEV_VID&01"
+                     + vid + "_PID&" + pid + r"_REV&[0-9A-F]{4}_([0-9A-F]{12})")
+    return usb, ble
+
+
 BUS_DESCRIPTION = UUID("540b947e-8b40-45bc-a8a2-6a0b894cbda2").bytes_le + (4).to_bytes(4, "little")
 FRIENDLY_NAME = UUID("a45c254e-df1c-4efd-8020-67d146a850e0").bytes_le + (14).to_bytes(4, "little")
 
 
-def keyboard_instance(path):
+def keyboard_instance(path, profile=DEFAULT):
+    usb, ble = models(profile.vid, profile.pid)
     parts = path.upper().split("#")
     if len(parts) != 4 or parts[0] != r"\\?\HID" or not parts[2]:
         return None
     model = re.sub(r"&COL[0-9A-F]{2}$", "", parts[1])
-    if not (USB_MODEL.fullmatch(model) or BLE_MODEL.fullmatch(model)):
+    if not (usb.fullmatch(model) or ble.fullmatch(model)):
         return None
     return "HID\\" + parts[1] + "\\" + parts[2]
 
 
-def identify(instance, parent_id, name, device_id=None):
+def identify(instance, parent_id, name, device_id=None, profile=DEFAULT):
     """Require one consistent PnP chain. Never accept a name or a VID/PID alone."""
-    if name != "AroundFortyRB":
+    usb, radio = models(profile.vid, profile.pid)
+    if name != profile.product:
         return None
     model = re.sub(r"&COL[0-9A-F]{2}$", "", instance.split("\\")[1])
     parent = parent_id.upper().split("\\")
     if len(parent) != 3 or parent[1] != model or not parent[2]:
         return None
-    if parent[0] == "USB" and USB_MODEL.fullmatch(model):
+    if parent[0] == "USB" and usb.fullmatch(model):
         return "usb"
-    ble = BLE_MODEL.fullmatch(model)
+    ble = radio.fullmatch(model)
     if ble and parent[0] == "BTHLEDEVICE" and device_id:
         device = device_id.upper().split("\\")
         if len(device) == 3 and device[:2] == ["BTHLE", "DEV_" + ble[1]] and device[2]:
@@ -79,7 +88,8 @@ def api(dll, name, result, *args):
 
 
 class WindowsKeyboards:
-    def __init__(self):
+    def __init__(self, profile=DEFAULT):
+        self.profile = profile
         if sys.platform != "win32":
             raise ValueError("Run capture with Windows Python (py -3).")
         user = C.WinDLL("user32", use_last_error=True)
@@ -123,18 +133,18 @@ class WindowsKeyboards:
         length = W.UINT(len(path))
         if self.info(handle, 0x20000007, path, C.byref(length)) >= len(path):  # RIDI_DEVICENAME
             return None
-        instance = keyboard_instance(path.value)
+        instance = keyboard_instance(path.value, self.profile)
         node = W.DWORD()
         if not instance or self.locate(C.byref(node), instance, 0):
             return None
         parent, parent_id = self._parent(node)
         if parent_id.upper().startswith("USB\\"):
-            return identify(instance, parent_id, self._name(parent, BUS_DESCRIPTION))
+            return identify(instance, parent_id, self._name(parent, BUS_DESCRIPTION), profile=self.profile)
         if parent_id.upper().startswith("BTHLEDEVICE\\"):
             # The HID service has a generic name. The paired radio owns the friendly name.
             radio, radio_id = self._parent(parent)
             if radio_id:
-                return identify(instance, parent_id, self._name(radio, FRIENDLY_NAME), radio_id)
+                return identify(instance, parent_id, self._name(radio, FRIENDLY_NAME), radio_id, self.profile)
         return None
 
     def keyboards(self):
@@ -149,7 +159,7 @@ class WindowsKeyboards:
                         if d.kind == 1 and (route := self.transport(d.handle))}
         raise C.WinError(C.get_last_error())
 
-    def run(self, recorder, *, check_only=False):
+    def run(self, recorder, *, check_only=False, stop=None):
         mutex = self.mutex(None, False, r"Local\AroundFortyRB.USB.Analytics") if not check_only else None
         if not check_only:
             if not mutex:
@@ -170,7 +180,7 @@ class WindowsKeyboards:
             if not self.register(C.byref(registration), 1, C.sizeof(registration)):
                 raise C.WinError(C.get_last_error())
             try:
-                self._pump(window, recorder)
+                self._pump(window, recorder, stop)
             finally:
                 self.register(C.byref(Registration(1, 6, 1, None)), 1, C.sizeof(registration))
                 recorder.flush()
@@ -180,11 +190,11 @@ class WindowsKeyboards:
             if mutex:
                 self.close(mutex)
 
-    def _pump(self, window, recorder):
+    def _pump(self, window, recorder, stop=None):
         message, header, packet = Message(), Header(), Keyboard()
         targets = {}
         refresh = 0
-        while True:
+        while stop is None or not stop.is_set():
             now = time.monotonic()
             if now >= refresh:
                 try:
