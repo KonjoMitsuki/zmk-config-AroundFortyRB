@@ -2,7 +2,7 @@
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
-from charts import icon
+from appearance import INK, icon, symbol
 import tempfile
 import sys
 import time
@@ -69,6 +69,7 @@ def exercise(app, window_class, output):
         win.show()
         win.live.setText("●   サンプルデータ")
         win.pause_btn.setText("一時停止")
+        win.pause_btn.setIcon(symbol("pause", INK))
         win.sync_time.setText("  サンプル表示")
         data["daily"] = Counter({date.today()-timedelta(days=i): n for i, n in
                                  enumerate([920, 920, 690, 1116, 405, 896, 655])})
@@ -81,7 +82,27 @@ def exercise(app, window_class, output):
         assert win.stack.currentIndex() == 1 and win.views.key.currentData() == 4
         win.views.origin.setCurrentIndex(1)
         win.views.metric.setCurrentIndex(1)
-        win.views.layer.setCurrentIndex(2)
+        win.navigate(0)
+        win.views.layer.setCurrentRow(2)
+        assert win.views.board.values == data["layers"][2]
+        win.views.side.group.button(1).click()
+        assert all(not n for k, n in zip(DEFAULT.keys, win.views.board.values) if not k.left)
+        win.period.group.button(1).click()
+        assert win.period.currentData() == 1 and win.views.trend.days == 1
+        win.period.group.button(2).click()
+        assert win.period.currentData() == 7 and win.views.trend.days == 7
+        win.views.layer.setCurrentRow(0)
+        win.views.side.group.button(0).click()
+        assert win.views.board.values == data["stats"]["presses"]
+        win.resize(860, 530)
+        app.processEvents()
+        assert win.grab().save(str(output / "compact.png"))
+        assert win.scroll.horizontalScrollBar().maximum() == 0
+        for i in range(5):
+            win.navigate(i)
+            app.processEvents()
+            assert win.views.layer.isVisible() == (i == 0)
+            assert win.scope.isVisible() == (i != 4)
         win.hide()
         tiny = Profile("test:1", "Two keys", "Synthetic", "AABB", "FF01",
                        (Key("A", "L", 0, 0, True), Key("B", "R", 1, 0, False)),

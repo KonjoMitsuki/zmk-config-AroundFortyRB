@@ -8,7 +8,7 @@ import traceback
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from PySide6.QtCore import QFile, QStandardPaths, Qt, QUrl
+from PySide6.QtCore import QFile, QSize, QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPalette
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFrame, QHBoxLayout,
@@ -16,8 +16,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFrame, QHB
                                QSystemTrayIcon, QVBoxLayout, QWidget)
 
 from aroundforty_profile import DEFAULT
-from charts import icon
-from dashboard import STYLE, Dashboard, label, button, combo, row, panel, page
+from appearance import DIM, INK, STYLE, icon, symbol
+from dashboard import Segments, mark, Dashboard, label, button, combo, row, panel, page
 from record_recent import atomic_output
 from service import Service
 
@@ -42,87 +42,106 @@ class Window(QMainWindow):
         self.setMinimumSize(860, 530)
         host = QWidget()
         self.setCentralWidget(host)
-        layout = QHBoxLayout(host)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        rail = QFrame()
-        rail.setObjectName("rail")
-        rail.setFixedWidth(207)
-        nav = QVBoxLayout(rail)
-        nav.setContentsMargins(15, 25, 15, 20)
-        nav.setSpacing(6)
+        root = QVBoxLayout(host)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        header = QFrame()
+        header.setObjectName("header")
         logo = label("")
-        logo.setPixmap(icon().pixmap(32, 32))
-        nav.addLayout(row(logo, label("Keyscope", "brand"), None))
-        nav.addSpacing(24)
-        nav.addWidget(label("   キーボード", "muted"))
-        nav.addWidget(label("  " + profile.title, "heading"))
-        nav.addSpacing(19)
-        self.nav = []
-        for i, (name, symbol) in enumerate(zip(PAGES, ("▦", "◷", "⇄", "☷", "⚙"))):
-            if i == 4:
-                nav.addStretch()
-                self.place = label("", "small")
-                self.sync_time = label("")
-                nav.addWidget(self.place)
-                nav.addWidget(self.sync_time)
-                nav.addSpacing(11)
-            btn = button(f"{symbol}    {name}", lambda checked=False, j=i: self.navigate(j), "nav")
-            btn.setCheckable(True)
-            nav.addWidget(btn)
-            self.nav.append(btn)
-        self.exit_btn = button("アプリを終了", self.quit)
-        nav.addWidget(self.exit_btn)
-        layout.addWidget(rail)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        content, main = page()
-        content.setMinimumWidth(825)
-        main.setContentsMargins(26, 21, 26, 18)
-        self.title = label(PAGES[0], "title")
+        logo.setPixmap(icon().pixmap(31, 31))
         self.live = label("未開始", "live")
         self.pause_btn = button("計測を開始", self.toggle)
-        main.addLayout(row(self.title, None, self.live, self.pause_btn))
+        self.pause_btn.setIcon(symbol("play", INK))
+        top = QHBoxLayout()
+        top.addLayout(row(logo, label("Keyscope", "brand"), None), 1)
+        top.addLayout(row(mark("keyboard", 21, DIM), label(profile.title, "model")))
+        top.addLayout(row(None, self.live, self.pause_btn), 1)
+        top.setContentsMargins(18, 12, 18, 12)
+        header.setLayout(top)
+        root.addWidget(header)
+        layout = QHBoxLayout()
+        layout.setSpacing(0)
+        root.addLayout(layout, 1)
+        self.views = Dashboard(profile)
+        self.views.inspect.connect(self.inspect)
+        rail = QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(182)
+        nav = QVBoxLayout(rail)
+        nav.setContentsMargins(11, 17, 11, 10)
+        nav.setSpacing(4)
+        self.nav = []
+        for i, (name, glyph) in enumerate(zip(PAGES, ("grid", "clock", "flow", "bars", "settings"))):
+            if i == 4:
+                nav.addSpacing(12)
+                self.layer_title = label("   レイヤー", "small")
+                nav.addWidget(self.layer_title)
+                nav.addSpacing(3)
+                nav.addWidget(self.views.layer, 1)
+                self.spacer = QWidget()
+                nav.addWidget(self.spacer, 1)
+            btn = button("  " + name, lambda checked=False, j=i: self.navigate(j), "nav")
+            btn.setCheckable(True)
+            btn.setIcon(symbol(glyph, DIM))
+            btn.setIconSize(QSize(18, 18))
+            nav.addWidget(btn)
+            self.nav.append(btn)
+        self.exit_btn = button("  アプリを終了", self.quit, "nav")
+        self.exit_btn.setIcon(symbol("exit", DIM))
+        nav.addWidget(self.exit_btn)
+        layout.addWidget(rail)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        content, main = page()
+        content.setMinimumWidth(652)
+        main.setContentsMargins(24, 20, 24, 18)
+        self.title = label(PAGES[0], "title")
+        self.scope = QWidget()
+        self.period = Segments([("全期間", 0), ("今日", 1), ("7 日", 7), ("30 日", 30)])
+        self.source = combo([("すべての記録", "all"), ("この PC で記録", "local"),
+                             ("USB 有線", "usb"), ("Bluetooth LE", "ble")])
+        controls = row(self.period, self.source)
+        controls.setContentsMargins(0, 0, 0, 0)
+        self.scope.setLayout(controls)
+        main.addLayout(row(self.title, None, self.scope))
         self.notice = label("", "warning", True)
         self.notice.hide()
         main.addWidget(self.notice)
-        self.scope = QWidget()
-        controls = QHBoxLayout(self.scope)
-        controls.setContentsMargins(0, 0, 0, 0)
-        self.period = combo([("全期間", 0), ("今日", 1), ("過去 7 日", 7), ("過去 30 日", 30)])
-        self.source = combo([("すべての記録", "all"), ("この PC で記録", "local"),
-                             ("USB 有線", "usb"), ("Bluetooth LE", "ble")])
-        self.scope_note = label("出力から推定したキー位置・レイヤー")
-        controls.addLayout(row(self.period, self.source, None, self.scope_note))
-        main.addWidget(self.scope)
         self.period.currentIndexChanged.connect(self.filter)
         self.source.currentIndexChanged.connect(self.filter)
-        self.views = Dashboard(profile)
-        self.views.inspect.connect(self.inspect)
         self.stack = QStackedWidget()
         self.stack.setMinimumHeight(582)
         for widget in (self.views.overview, self.views.timing, self.views.flow, self.views.details,
                        self.preferences()):
             self.stack.addWidget(widget)
         main.addWidget(self.stack, 1)
-        scroll.setWidget(content)
-        layout.addWidget(scroll, 1)
+        self.scroll.setWidget(content)
+        layout.addWidget(self.scroll, 1)
+        footer = QFrame()
+        footer.setObjectName("footer")
+        self.place = label("")
+        self.sync_time = label("")
+        bottom = row(mark("folder", 15, DIM), self.place, self.sync_time, None,
+                     label("キー位置・左右・レイヤーは出力からの推定です"))
+        bottom.setContentsMargins(19, 6, 19, 6)
+        footer.setLayout(bottom)
+        root.addWidget(footer)
         self.choose(folder)
         self.navigate(0)
         self.update_place()
 
     def preferences(self):
         widget, layout = page()
-        frame, box = panel("計測するキーボード")
+        frame, box = panel("計測するキーボード", glyph="keyboard")
         box.addWidget(label(self.profile.title + "    /    USB  +  Bluetooth LE", "heading"))
         if len(PROFILES) > 1:
             choices = combo([(p.title, p.layout_id) for p in PROFILES.values()])
             choices.setCurrentIndex(choices.findData(self.profile.layout_id))
             choices.activated.connect(lambda: self.change_profile(choices.currentData()))
             box.addLayout(row(label("次回起動時の機種", "small"), choices, None))
-        box.addWidget(label("指定機器の入力を他のアプリの使用中も集計します。入力文字列、アプリ名、新しい打鍵の順序は保存しません。", wrap=True))
+        box.addWidget(label("他のアプリの使用中も、このキーボードの入力を集計します。入力した文章、アプリ名、個々の打鍵順は保存しません。", wrap=True))
         layout.addWidget(frame)
-        frame, box = panel("記録の保存と統合")
+        frame, box = panel("記録の保存と統合", glyph="folder")
         self.target = label("", "heading", True)
         box.addWidget(self.target)
         box.addLayout(row(button("この PC のみ", lambda: self.choose(None)),
@@ -132,7 +151,7 @@ class Window(QMainWindow):
         self.apply = button("この設定で計測を開始", self.save, "primary")
         box.addLayout(row(self.apply, None))
         layout.addWidget(frame)
-        frame, box = panel("アプリの動作")
+        frame, box = panel("アプリの動作", glyph="settings")
         self.autorun = QCheckBox("Windows へのサインイン時に起動")
         self.autorun.setEnabled(bool(getattr(sys, "frozen", False)) and not self.preview)
         if not self.preview:
@@ -178,7 +197,7 @@ class Window(QMainWindow):
 
     def choose(self, folder):
         self.selected = folder
-        self.target.setText(str(folder) if folder else "この PC のみ")
+        self.target.setText("保存先　" + (str(folder) if folder else "この PC のみ"))
         self.apply.setEnabled(not self.service or folder != self.folder)
 
     def pick(self):
@@ -237,6 +256,7 @@ class Window(QMainWindow):
             self.stop_display()
         else:
             self.pause_btn.setText("一時停止")
+            self.pause_btn.setIcon(symbol("pause", INK))
         worker.start(paused)
 
     def received(self, data):
@@ -269,6 +289,9 @@ class Window(QMainWindow):
             self.notice.hide()
 
     def filter(self):
+        self.views.trend.days = 1 if self.period.currentData() == 1 else 7
+        self.views.trend_note.setText("今日" if self.views.trend.days == 1 else "直近 7 日")
+        self.views.trend.update()
         if self.service:
             self.service.select(self.period.currentData(), self.source.currentData())
 
@@ -277,8 +300,12 @@ class Window(QMainWindow):
             self.service.refresh()
 
     def navigate(self, index):
-        self.title.setText(PAGES[index])
+        self.title.setText("打鍵ヒートマップ" if index == 0 else PAGES[index])
+        self.views.layer.setVisible(index == 0)
+        self.layer_title.setVisible(index == 0)
+        self.spacer.setVisible(index != 0)
         self.stack.setCurrentIndex(index)
+        self.scroll.verticalScrollBar().setValue(0)
         self.scope.setVisible(index != 4)
         for i, btn in enumerate(self.nav):
             btn.setChecked(i == index)
@@ -296,6 +323,7 @@ class Window(QMainWindow):
             self.paused = False
             self.persist(False)
             self.pause_btn.setText("一時停止")
+            self.pause_btn.setIcon(symbol("pause", INK))
             self.service.resume()
         else:
             self.pause_btn.setEnabled(False)
@@ -309,6 +337,7 @@ class Window(QMainWindow):
         self.live.setText("一時停止中")
         self.pause_btn.setEnabled(True)
         self.pause_btn.setText("計測を再開")
+        self.pause_btn.setIcon(symbol("play", INK))
         if self.tray:
             self.tray.setToolTip("Keyscope  ·  一時停止中")
 
@@ -362,10 +391,10 @@ def main():
     app.setApplicationName("Keyscope")
     app.setStyle("Fusion")
     palette = app.palette()
-    for role, color in ((QPalette.Window, "#131b28"), (QPalette.Base, "#1e2839"),
+    for role, color in ((QPalette.Window, "#1b1f26"), (QPalette.Base, "#252b35"),
                         (QPalette.Text, "#eff4fc"), (QPalette.WindowText, "#eff4fc"),
-                        (QPalette.Button, "#202b3c"), (QPalette.ButtonText, "#eff4fc"),
-                        (QPalette.Highlight, "#30555a")):
+                        (QPalette.Button, "#252b35"), (QPalette.ButtonText, "#eff4fc"),
+                        (QPalette.Highlight, "#433b68")):
         palette.setColor(role, QColor(color))
     app.setPalette(palette)
     app.setStyleSheet(STYLE)

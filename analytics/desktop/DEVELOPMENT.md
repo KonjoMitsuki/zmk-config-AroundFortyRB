@@ -22,4 +22,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\desktop\build.ps
 
 - `service.py` が機器の監視とローカル保存、履歴の統合を別スレッドで実行します。UI には集計済みの値と状態を渡します。
 - `library_store.py` は保存先ごとの SQLite DB に既存の履歴とセッションの最新リビジョンを取り込みます。送信待ちをDBで管理し、変更のあった集計ファイルだけを共有します。
-- `dashboard.py` と `charts.py` が Qt Widgets と QPainter で描画します。ブラウザ、WebView、外部サーバーは使用しません。
+- `dashboard.py` と `charts.py` が Qt Widgets と QPainter で描画します。配色、スタイル、アイコンは `appearance.py` で定義します。ブラウザ、WebView、外部サーバーは使用しません。
