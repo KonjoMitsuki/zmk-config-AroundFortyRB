@@ -70,9 +70,11 @@ AML-On中も数字レイヤーと縦スクロールレイヤーでのスクロ�
 python3 tools/zmk_keymap_physical.py --src config/AroundForty-RB.keymap --out keymap.md --map tools/around_forty_rb_mapping.json
 ```
 
-## Keyboard Analytics（実験中）
+## Keyboard Analytics
 
-打鍵統計のためのイベント正確性PoCを [analytics/](analytics/README.md) に追加しています。デフォルトは無効で、現在はRAM上の位置別集計と回帰試験までの実装です。USB取得・永続保存を含むMVPは実機検証待ちです。
+通常版の AroundForty RB を USB 有線で使うときに、Windows で打鍵統計を記録します。[起動・移行手順](analytics/README.md)に沿って、OneDrive の過去データと一緒に[ダッシュボード](analytics/dashboard/index.html)で確認できます。位置・左右・レイヤーは Win-Base（JIS）の出力から推定します。
+
+旧ファームウェア版の資料
 
 - [要件・仕様書](Data/docs/zmk-keyboard-analytics-spec-v0.3.md)
 - [レビュー結果・PoC検証記録](Data/docs/zmk-keyboard-analytics-poc.md)

@@ -1,4 +1,70 @@
-# Keyboard Analytics — イベント・時間・遷移のPoC
+# AroundForty RB の打鍵分析
+
+通常版の AroundForty RB を USB 有線で使うときに、Windows で打鍵を集計します。通常版を使っている場合、ファームウェアの書き換えは不要です。COM ポート、pyserial、Studio のアンロックも使いません。
+
+## 初回の起動と移行
+
+1. Windows 版 Python 3.10 以降と `py -3` を用意します。各 PC で同じ OneDrive フォルダを同期します。
+2. 旧版の記録ウィンドウを閉じます。旧 Analytics 版のファームが残っている場合は、通常版の右側に戻した後で使ってください。すでに通常版ならそのままです。古い `captures` は残します。
+3. 右側を USB 接続し、[record_analytics.cmd](tools/record_analytics.cmd) を開きます。`AroundFortyRB USB connected.` が表示されたら計測中です。ほかのアプリを使っている間も動きます。外すと待機し、再接続すると新しい区間で再開します。二重起動は同じ Windows セッション内で防ぎます。
+4. 変更があれば既定で10秒ごとに保存します。停止するときはウィンドウで **Ctrl+C** を押してください。USB 切断時と Ctrl+C でも保存します。強制終了時は最後の保存以降の集計が失われることがあります。
+5. 同期後、更新用の PC 1台で [build_analytics_db.cmd](tools/build_analytics_db.cmd) を開きます。`analytics.sqlite3` と `analytics-dashboard.json` を更新します。
+6. [ダッシュボード](dashboard/index.html) をブラウザで開き、「JSONを開く」で `analytics-dashboard.json` を選ぶか、ドラッグ＆ドロップします。更新時は手順5と6を繰り返します。「旧版のCOMから取得」は旧ファーム専用です。
+
+接続だけを確認するには、リポジトリのルートで次を実行します。入力の受信もファイルの作成も行いません。
+
+```powershell
+py -3 -B analytics/tools/record_recent.py check
+```
+
+通常版を有線接続した状態で1台、抜いた状態や Bluetooth 接続だけのときに0台となることを確認してください。Windows の [Raw Input](https://learn.microsoft.com/en-us/windows/win32/inputdev/about-raw-input) のキーボードごとに、HID の VID/PID (`1D50:615E`)、USB 親インターフェース、製品名 `AroundFortyRB` を照合します。製品名が異なる機器や識別できない機器は対象外です。充電用に USB がつながっていても、Bluetooth 経由の入力は集計しません。
+
+### 自動起動を使う場合
+
+旧版を自動起動に登録していた PC でも、次のコマンドを一度実行して登録を更新します。リポジトリの変更だけでは、PC にコピー済みの旧プログラムは更新されません。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\tools\install_analytics_startup.ps1
+```
+
+次のサインインから記録ウィンドウが開きます。保存間隔は `-Interval 30` などで指定できます。`-LogConnection` を付けると、接続・切断・保存エラーをローカルの `%LOCALAPPDATA%\AroundFortyAnalytics\connection.jsonl` に残します。自動起動を解除するには `shell:startup` の `AroundForty Analytics.lnk` を削除し、起動中の記録は Ctrl+C で停止します。
+
+### OneDrive と過去データ
+
+既定の保存先は `OneDrive\AroundFortyAnalytics` です。複数の OneDrive がある場合は、両方の cmd に `--directory "共有フォルダのフルパス"`、自動起動の登録には `-Directory "共有フォルダのフルパス"` を指定します。同期構成は[構成図](architecture.html)を参照してください。
+
+各 PC は USB 接続ごとに別の ID を使い、`captures/usb-<ID>.json` の累計を更新します。保存に失敗した場合はメモリに保持し、次の保存時に再試行します。DB は毎回すべてのファイルから再構築します。同期されたコピーのうち同じ ID の新しい累計を一度だけ反映します。前回公開分が欠けていたり、カウンターが減っていたりすると更新を止めます。同期状態を確認し、再実行してください。
+
+旧版の履歴は引き続き SQLite の `presses` に、新しい累計は `windows_sessions` に入ります。旧版の履歴と新しい累計は、ダッシュボードの打鍵分布・遷移・レイヤー別件数に合算します。旧版の履歴には押下時間がないため、長期履歴のタイミングは Windows 分だけです。DB からの JSON 再出力には `py -3 analytics/tools/record_recent.py export` が使えます。
+
+## 計測できる内容
+
+| 指標 | Windows での扱い |
+|---|---|
+| 42位置の打鍵数・左右・レイヤー | このブランチの Win-Base（JIS）を優先し、出力から L0、L2、L4、L6 の割り当てを推定 |
+| 押下時間・同一キー間隔・直前の押下からの間隔 | Windows の受信時刻を使用。旧版と同じ8区間 |
+| 指定ペアの押下間隔・重なり | 旧版の既定ペア Q と W（位置0、1）。250 ms 未満を6区間で集計 |
+| 有向のキー遷移 | 接続中の連続した押下を集計。未割り当ての押下や区間の境界をまたぐ遷移は除外 |
+| 直近の打鍵 | 最新の接続で位置を推定できた直近50打鍵のキー別件数。過去の旧版データは従来どおり順序も表示 |
+| 計測品質 | 左右の解放数、リピート、対応する押下がない解放、位置不明、時刻の除外数 |
+
+**推定の限界**　通常の USB レポートは ZMK が処理した後の出力です。レイヤー切替だけの長押し、マウス操作、コンボの元のキー、左右間の通信状態は見えません。同じ出力に複数の候補がある場合や、マクロ・修飾キーを含む場合は、位置や回数が実際と異なることがあります。例えば Shift は位置34として数え、Esc や Tab は位置不明として除外します。Studio の変更や大西配列への切替は自動追従しません。ダッシュボードの表示ラベルを変更しても推定方法は変わりません。
+
+**記録内容**　新しいファイルに入力文字列、個々のスキャンコード、打鍵順、アプリ名は保存しません。遷移などの統計から入力の傾向を推測できるため、保存先の共有範囲に注意してください。旧版の履歴には個別の打鍵順が含まれます。
+
+## テスト
+
+```sh
+python -B -m unittest discover -s analytics/tests -v
+```
+
+実機での確認には空のフォルダを用意して `record_analytics.cmd --directory "フォルダのフルパス"` で記録を開始します。Q と W を離して順に押し、W を長押ししてもリピートで件数が増えないことを確認します。別のキーボードや Bluetooth での入力が加算されないこと、再接続後に集計が再開することを、同じフォルダを指定した DB 更新とダッシュボードで確認できます。
+
+---
+
+## 旧ファームウェア版の開発資料
+
+以下は旧版の検証と履歴の参照用です。通常のビルドから Analytics 専用 UF2 を外しました。
 
 ZMK `v0.3.0` 向けの外部Zephyrモジュールです。**現在はイベント正確性、押下タイミング、キー遷移、直近の押下順を記録するPoC**で、仕様書のMVPは未実装です。
 
@@ -33,14 +99,6 @@ BLE取得、認可、停止／再開、リセット、ショートカット集�
 有向2連では、`counts[A][B]`が位置Aから位置Bへの連続押下の回数を表します。A→BとB→Aは別に数えます。3連以上や実際の並びは、再起動で消える直近順序から調べます。
 
 ## ビルド
-
-### GitHub Actions
-
-`build.yaml`は通常版の右・左・settings_resetに加え、Analytics対応の右側版を別名で生成します。push、pull request、手動実行で起動する通常のビルドworkflowを使います。
-
-ビルドが成功したら、実行結果の **Artifacts → firmware** をダウンロードし、`AroundForty-RB_R-analytics-usb-poc.uf2` を選んでください。この版は集計・専用USB読出し・永続保存を有効にし、Studio USBと状態LEDも含みます。通常版のUF2ではAnalyticsは無効です。左側には通常の左側用UF2を使います。
-
-読出しスクリプトは同じコミットの `analytics/tools/` にあります。導入と読出しは[Windows実機確認手順](WINDOWS-USB-POC.md)を参照してください。`Analytics PoC` workflowは回帰試験用で、UF2の配布先ではありません。
 
 ### ローカルビルド
 
@@ -152,7 +210,7 @@ py analytics/tools/read_poc.py --port COM7 --save
 
 [dashboard/index.html](dashboard/index.html) をブラウザで開きます。読み込んだデータはブラウザ内で処理します。「サンプルを見る」で、手元にデータがなくても画面を試せます。
 
-USBで直接取得するには、Analytics対応ファームウェアを使っているキーボードをPCにつなぎ、デスクトップ版のChromeまたはEdgeで「USBから取得」を押します。初回はStudioとは別のAnalytics用COMポートを選んでください。打鍵集計・キー遷移・直近の打鍵が画面に表示されます。同じページを開いている間は「USBから再取得」で同じポートを使えます。「取得結果を保存」を押すと、3種類のデータを1つのJSONにまとめて保存できます。
+USBで直接取得するには、Analytics対応ファームウェアを使っているキーボードをPCにつなぎ、デスクトップ版のChromeまたはEdgeで「旧版のCOMから取得」を押します。初回はStudioとは別のAnalytics用COMポートを選んでください。打鍵集計・キー遷移・直近の打鍵が画面に表示されます。同じページを開いている間は「旧版のCOMから再取得」で同じポートを使えます。「取得結果を保存」を押すと、3種類のデータを1つのJSONにまとめて保存できます。
 
 保存したデータは「JSONを開く」から選ぶか、画面にドロップして読み込みます。取得ツールが個別に出力したJSONも開けます。
 
@@ -172,42 +230,9 @@ py analytics/tools/read_poc.py --port COM7 --recent --out recent.json
 
 キー遷移の流量図では、回数が多いほど線が太くなります。矢印は押下順を示し、同じキーへの遷移は輪で表します。上位12組を表示し、遷移元を選ぶとそのキーから始まる組に絞れます。
 
-新しい右側用の Analytics ファームウェアは、押下を受け付けた時点のレイヤー ID を記録します。その時点で有効なレイヤーのうち、そのキーに透過以外の割り当てがある最上位のレイヤーを採用します。長押し判定や Combo の処理で、そのあとに使われるレイヤーや出力が変わる場合があります。
+旧版の右側用の Analytics ファームウェアは、押下を受け付けた時点のレイヤー ID を記録します。その時点で有効なレイヤーのうち、そのキーに透過以外の割り当てがある最上位のレイヤーを採用します。長押し判定や Combo の処理で、そのあとに使われるレイヤーや出力が変わる場合があります。
 
-更新後に「USBから取得」を押すと、直近の押下のレイヤー別ヒートマップを確認できます。長期履歴は、DBを更新して `analytics-dashboard.json` を開き直してください。更新前の記録はレイヤー不明として取り込み、全体の打鍵数には含めます。
-
-## OneDriveに打鍵履歴を貯める
-
-[構成図](architecture.html)では、各PCで記録する流れと、同期済みの記録からDBを更新する流れを確認できます。DB更新用の端末は、普段使っているPCのうち1台で構いません。
-
-各端末の OneDrive で同じフォルダを同期してください。記録先の既定値は `OneDrive/AroundFortyAnalytics` です。個人用と組織用を使い分けている場合は、両端末で同じ共有フォルダを `--directory "C:\Users\名前\OneDrive\AroundFortyAnalytics"` のように明示します。このオプションは、下記のコマンドと両方のランチャーに指定できます。
-
-1. Windows で [record_analytics.cmd](tools/record_analytics.cmd) をダブルクリックします。初回は Analytics 用 COM ポートを入力してください。成功すると、その端末にポート番号を記憶し、OneDrive の `captures` フォルダに取得記録を追加します。ポートが変わったら `record_analytics.cmd --port COM7` のように指定します。Python と `pyserial` が必要です（`py -3 -m pip install pyserial`）。
-2. DB の更新に使う端末を1台決めます。各端末の取得記録が同期されたあと、その端末で [build_analytics_db.cmd](tools/build_analytics_db.cmd) をダブルクリックします。`analytics.sqlite3` が生成され、OneDrive でほかの端末にも同期されます。更新するたびに `captures` から DB を作り直すため、取得記録は残してください。
-
-10秒ごとに記録する場合は、Windows の PowerShell で次を実行します。ポートは実機に合わせてください。接続エラーの間は再試行し、`Ctrl+C` で停止します。
-
-```powershell
-py -3 analytics/tools/record_recent.py capture --port COM7 --interval 10
-```
-
-Windowsのサインイン時に記録を始めるには、PowerShellで次を一度実行します。保存済みのCOMポートとOneDriveフォルダを使い、10秒ごとに記録するショートカットを作ります。必要に応じて `-Port COM7` と `-Directory "共有フォルダのパス"` を指定してください。停止するときは `shell:startup` から `AroundForty Analytics.lnk` を削除し、動作中の記録ウィンドウを閉じます。
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\tools\install_analytics_startup.ps1
-```
-
-切断も調べる場合は登録時に `-LogConnection` を付けます。記録プロセスが
-同じ COM ポートで DIAG と打鍵履歴を順番に読み、接続状態と取得エラーを
-`%LOCALAPPDATA%\AroundFortyAnalytics\connection.jsonl` に残します。
-ログは4 MiBごとに切り替え、過去3ファイルを保持します。
-このモードでは別の監視スクリプトを開く必要はありません。
-
-各端末は別名の取得ファイルを作り、更新用の端末が完成した DB を OneDrive に置きます。DB は閲覧用として開いてください。以前の取得記録が同期されていない場合は、古い DB を残したまま更新を中止します。OneDrive の同期が済み、DB を開いているアプリを閉じた状態で再実行してください。
-
-DB を更新すると、同じフォルダにダッシュボード用の `analytics-dashboard.json` も作成します。同期が済んだら、どの端末からでも [打鍵分析 GUI](dashboard/index.html) の「JSONを開く」でこのファイルを選べます。取得期間の打鍵分布とキー遷移が表示されます。最新の結果を見るときは、DB を更新してからファイルを開き直してください。
-
-DB の `presses` に打鍵、`captures` に取得時刻、`segments` に履歴の区切り、`gaps` に区間内で確認できない連番の範囲が入ります。重なりが一致する取得記録は同じ区間にまとめます。再起動などでつながりを確認できない場合は区間を分けるため、区間をまたぐ連番の比較で欠落数を算出することはできません。ファームウェアに起動 ID がないため、区間の判定には限界があります。起動後の経過時間と、PC で取得した時刻は別々に記録します。
+更新後に「旧版のCOMから取得」を押すと、直近の押下のレイヤー別ヒートマップを確認できます。長期履歴は、DBを更新して `analytics-dashboard.json` を開き直してください。更新前の記録はレイヤー不明として取り込み、全体の打鍵数には含めます。
 
 ## データの意味と限界
 

@@ -51,6 +51,18 @@ function validatePositionCounts(positionCounts, max) {
   }
 }
 
+function validateTiming(t, n, max) {
+  const histograms = (value, height, width) => list(value, height, (row) => counters(row, width, max));
+  requireData(object(t) && matches(t.hold_bins_ms, bounds.hold) && matches(t.interval_bins_ms, bounds.interval)
+    && matches(t.pair_bins_ms, bounds.pair), "タイミング区間");
+  for (const metric of ["hold", "same_key", "idle_before_press"]) {
+    requireData(histograms(t[metric], n, 8), metric);
+  }
+  requireData(Array.isArray(t.pairs) && t.pairs.length <= 16 && t.pairs.every((pair) =>
+    object(pair) && counters(pair.positions, 2, n - 1) && pair.positions[0] !== pair.positions[1]
+    && histograms(pair.near, 3, 6) && histograms(pair.overlap, 3, 6)), "指定ペア");
+}
+
 function validate(doc) {
   if (doc?.format === "aroundforty-analytics-history") {
     const isTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -67,6 +79,14 @@ function validate(doc) {
     if (Object.hasOwn(doc, "position_counts")) validatePositionCounts(doc.position_counts, max);
     if (Object.hasOwn(doc, "event_layers")) {
       requireData(list(doc.event_layers, doc.events.length, validLayerId), "長期履歴の直近レイヤー");
+    }
+    if (Object.hasOwn(doc, "windows_usb") || Object.hasOwn(doc, "timing")) {
+      const usb = doc.windows_usb;
+      requireData(object(usb) && isTime(usb.saved) && counters(usb.releases, 2, max)
+        && counters(usb.recent, n, 50) && sum(usb.recent) <= 50
+        && ["count", "repeats", "unmapped", "orphan_releases", "timing_discards"]
+          .every((key) => count(usb[key], max)), "Windows USB 集計");
+      validateTiming(doc.timing, n, max);
     }
     return "history";
   }
@@ -121,15 +141,7 @@ function validate(doc) {
   if (doc.version === 3) {
     requireData(object(doc.quality) && Object.keys(qualityLabels).every((key) => count(doc.quality[key]))
       && bool(doc.quality.histogram_saturated), "計測品質");
-    const t = doc.timing;
-    requireData(object(t) && matches(t.hold_bins_ms, bounds.hold) && matches(t.interval_bins_ms, bounds.interval)
-      && matches(t.pair_bins_ms, bounds.pair), "タイミング区間");
-    for (const metric of ["hold", "same_key", "idle_before_press"]) {
-      requireData(matrix(t[metric], n, 8), metric);
-    }
-    requireData(Array.isArray(t.pairs) && t.pairs.length <= 16 && t.pairs.every((pair) =>
-      object(pair) && counters(pair.positions, 2, n - 1) && pair.positions[0] !== pair.positions[1]
-      && matrix(pair.near, 3, 6) && matrix(pair.overlap, 3, 6)), "指定ペア");
+    validateTiming(doc.timing, n, 0xffff);
   }
   return "snapshot";
 }
@@ -338,7 +350,9 @@ function renderLayers() {
   $("layer-note").textContent = recordedTotal === null
     ? "色はこのレイヤー内の打鍵回数が基準です。— は記録なし、? は不明です。"
     : (history ? "長期履歴" : "直近の打鍵") + " · " + fmt(recordedTotal) + "件中 " + fmt(recorded)
-      + "件にレイヤー情報があります。押下を受け付けた時点の割り当てを表示します。";
+      + "件にレイヤー情報があります。" + (history?.windows_usb
+        ? "Windows 分は通常の USB 出力から推定したレイヤーです。"
+        : "押下を受け付けた時点の割り当てを表示します。");
   details.textContent = layer + " · 記録された打鍵 " + (known.length ? fmt(sum(known)) + "回" : "なし");
   board.style.aspectRatio = map.canvas.width + " / " + map.canvas.height;
   for (const key of map.keys) {
@@ -388,7 +402,7 @@ function renderTiming() {
   $("timing-key").disabled = $("metric").disabled = !timing;
   $("pair-panel").hidden = !timing?.pairs.length;
   if (!timing) {
-    empty("histogram", documentFor("history") ? "長期履歴には押下時間や指定ペアの計測結果が含まれません。"
+    empty("histogram", documentFor("history") ? "この履歴にはタイミングの計測結果が含まれません。"
       : doc ? "このバージョンの集計にタイミングは含まれません。" : "タイミングを含む打鍵集計 JSON を開くと表示します。");
     return;
   }
@@ -494,13 +508,26 @@ function renderBigrams() {
 
 function renderRecent() {
   const history = documentFor("history");
+  const usb = history?.windows_usb;
+  $("usb-recent").hidden = !usb;
+  if (usb) {
+    const rows = usb.recent.map((count, pos) => ({ pos, count })).filter((row) => row.count)
+      .sort((a, b) => b.count - a.count);
+    table("usb-recent", ["キー", "回数"], rows.map(({ pos, count }) => [keyName(pos, history), fmt(count)]));
+    $("usb-recent").prepend(element("p", "最新のUSB接続で集計した直近 " + fmt(sum(usb.recent))
+      + " 打鍵（最大50件） · " + new Date(usb.saved).toLocaleString("ja-JP") + " 保存 · 入力順は保存しません。", "hint"));
+    if (!history.events.length) {
+      $("events").replaceChildren();
+      return;
+    }
+  }
   if (history) {
     if (!history.events.length) return empty("events", "保存されている打鍵はありません。");
     table("events", ["初回取得時刻", "キー", "発生元", "レイヤー"],
       history.events.map(([at, pos, source], index) =>
         [new Date(at).toLocaleString("ja-JP"), keyName(pos, history), source === 0 ? "右側" : "左側",
           layerLabel(history.event_layers?.[index])]));
-    $("events").prepend(element("p", "最近取得した最大50件。時刻はPCが記録を取り込んだ時刻です。", "hint"));
+    $("events").prepend(element("p", "旧ファームの履歴（最大50件）。時刻はPCが記録を取り込んだ時刻です。", "hint"));
     return;
   }
   const doc = documentFor("recent");
@@ -517,12 +544,21 @@ function renderRecent() {
 function renderDiagnostics() {
   const history = documentFor("history");
   if (history) {
+    const usb = history.windows_usb;
     table("diagnostics", ["項目", "値"], [
+      ...(usb ? [
+        ["Windows USB で位置を推定した押下", fmt(usb.count) + "件"],
+        ["解放（右側 / 左側）", usb.releases.map(fmt).join(" / ")],
+        ["位置を特定できず除外した押下", fmt(usb.unmapped) + "件"],
+        ["除外したリピート", fmt(usb.repeats) + "件"],
+        ["対応する押下がない解放", fmt(usb.orphan_releases) + "件"],
+        ["タイミングの計測除外", fmt(usb.timing_discards) + "件"],
+      ] : []),
       ["記録の取得期間", [history.first_capture, history.last_capture].map((at) =>
         new Date(at).toLocaleString("ja-JP")).join(" 〜 ")],
       ["取得ファイル", fmt(history.captures) + "件"],
       ["履歴の区間", fmt(history.segments) + "区間"],
-      ["区間内で打鍵を確認できない範囲", fmt(history.gaps) + "か所"],
+      ["連番の欠落（旧ファームのみ）", fmt(history.gaps) + "か所"],
     ]);
     return;
   }
@@ -567,6 +603,7 @@ function render() {
   $("clear").hidden = !sources.length;
   $("usb-download").hidden = !usbArchive;
   $("source").disabled = !doc;
+  $("windows-note").hidden = !documentFor("history")?.windows_usb;
   $("history-note").hidden = !documentFor("history");
   const right = doc ? sum(doc.presses.map((row) => row[0])) : 0;
   const left = doc ? sum(doc.presses.map((row) => row[1])) : 0;
@@ -656,7 +693,7 @@ function setUsbBusy(busy) {
   readingUsb = busy;
   for (const id of ["usb-read", "usb-select", "usb-download", "open", "sample", "clear"]) $(id).disabled = busy;
   $("usb-select").hidden = !selectedPort;
-  $("usb-read").textContent = busy ? "取得中…" : selectedPort ? "USBから再取得" : "USBから取得";
+  $("usb-read").textContent = busy ? "取得中…" : selectedPort ? "旧版のCOMから再取得" : "旧版のCOMから取得";
 }
 
 async function fetchUsb(choosePort = false) {
@@ -760,7 +797,6 @@ $("usb-select").addEventListener("click", () => fetchUsb(true));
 $("usb-download").addEventListener("click", downloadUsb);
 if (!navigator.serial) {
   $("usb-read").hidden = true;
-  $("usb-status").textContent = "USBからの取得にはデスクトップ版の Chrome または Edge が必要です。";
 }
 $("files").addEventListener("change", (event) => {
   importFiles(Array.from(event.target.files));

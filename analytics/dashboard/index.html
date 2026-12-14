@@ -22,12 +22,12 @@
     <div class="hero">
       <div>
         <h1>打鍵分析</h1>
-        <p>物理キーごとの使用頻度、押下時間、キー間の遷移を確認できます。</p>
+        <p>OneDrive の AroundFortyAnalytics から analytics-dashboard.json を開いてください。</p>
       </div>
       <div class="actions">
         <button type="button" id="sample">サンプルを見る</button>
-        <button type="button" id="open">＋ JSONを開く</button>
-        <button type="button" class="primary" id="usb-read">USBから取得</button>
+        <button type="button" class="primary" id="open">＋ JSONを開く</button>
+        <button type="button" id="usb-read" title="旧Analyticsファーム専用">旧版のCOMから取得</button>
         <input type="file" id="files" accept=".json,application/json" multiple hidden>
       </div>
     </div>
@@ -41,6 +41,7 @@
     </div>
     <p id="usb-status" class="hint" role="status"></p>
     <p id="notice" role="status" aria-live="polite"></p>
+    <p id="windows-note" class="hint" hidden>Windows USB の記録では、位置・左右・レイヤーを Win-Base（JIS）の出力から推定します。レイヤー切替だけの操作は含まれません。マクロや修飾キーで実際の打鍵と差が出ます。タイミングは Windows で受信した入力のみが対象です。</p>
     <p id="history-note" class="hint" hidden>OneDrive に保存された長期履歴を表示中です。履歴の区切りや連番の欠落をまたぐキー遷移は集計から外しています。</p>
     <div id="summary" class="summary"></div>
 
@@ -90,7 +91,7 @@
           <div class="filters">
             <label>ペア <select id="pair"></select></label>
             <label>条件 <select id="pair-metric"><option value="near">近接した押下</option><option value="overlap">押下が重なったもの</option></select></label>
-            <label>組み合わせ <select id="pair-class"><option value="0">右 × 右</option><option value="1">左 × 左</option><option value="2">左右混在</option></select></label>
+            <label>組み合わせ <select id="pair-class"><option value="0">右 × 右</option><option value="1" selected>左 × 左</option><option value="2">左右混在</option></select></label>
           </div>
         </div>
         <div id="pair-histogram"></div>
@@ -113,6 +114,7 @@
 
     <section class="card" id="recent">
       <div class="section-head"><h2>直近の打鍵</h2></div>
+      <div id="usb-recent" hidden></div>
       <div id="events"></div>
     </section>
 

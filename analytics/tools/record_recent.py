@@ -18,7 +18,8 @@ import tempfile
 import time
 from uuid import uuid4
 
-from read_poc import read_response, validate_recent
+from read_poc import validate_recent
+import usb_statistics as usb
 
 CAPTURE_FORMAT = "aroundforty-recent-capture"
 HISTORY_FILENAME = "analytics-dashboard.json"
@@ -27,6 +28,12 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE segments (
     id INTEGER PRIMARY KEY,
     start_reason TEXT NOT NULL CHECK (start_reason IN ('first', 'unlinked', 'ambiguous'))
+);
+CREATE TABLE windows_sessions (
+    id TEXT PRIMARY KEY REFERENCES captures(id),
+    started_at TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    stats TEXT NOT NULL
 );
 CREATE TABLE captures (
     id TEXT PRIMARY KEY,
@@ -67,35 +74,6 @@ def log_status(logger, state, **fields):
     if logger:
         logger.info(json.dumps({"time": datetime.now().astimezone().isoformat(),
                                 "state": state, **fields}))
-
-
-def read_recent(port, logger=None):
-    import serial
-
-    with serial.Serial(port, 115200, timeout=0.2, write_timeout=2) as connection:
-        if os.name == "nt":
-            connection.set_buffer_size(rx_size=65536)
-        connection.dtr = True
-        time.sleep(0.4)
-        connection.reset_input_buffer()
-        if logger:
-            connection.timeout = 2
-            connection.write(b"\nDIAG\n")
-            # Empty command terminates any partial request from the previous open.
-            connection.read_until(b"\n", 512)
-            try:
-                reply = json.loads(connection.read_until(b"\n", 512))
-                if reply == {"error": "unknown_command"}:
-                    log_status(logger, "responding", firmware="without DIAG")
-                elif isinstance(reply, dict) and "usb_events_peak" in reply:
-                    log_status(logger, "responding", diag=reply)
-                else:
-                    raise ValueError("unexpected DIAG response")
-            except ValueError as error:
-                log_status(logger, "diag_error", detail=str(error))
-            connection.timeout = 0.2
-        connection.write(b"\nRECENT\n")
-        return validate_recent(json.dumps(read_response(connection)))
 
 
 def default_directory():
@@ -145,15 +123,22 @@ def load_capture(path):
         raise ValueError(f"{path.name}: capture is too large")
     try:
         doc = json.loads(raw)
-        if (not isinstance(doc, dict) or doc.get("format") != CAPTURE_FORMAT
+        if (not isinstance(doc, dict) or doc.get("format") not in (CAPTURE_FORMAT, usb.FORMAT)
                 or type(doc.get("version")) is not int or doc["version"] != 1
                 or not isinstance(doc.get("id"), str) or not re.fullmatch("[a-f0-9]{32}", doc["id"])):
             raise ValueError("invalid capture header")
         timestamp = datetime.fromisoformat(doc["captured_at"])
         if timestamp.utcoffset() != timezone.utc.utcoffset(None):
             raise ValueError("capture time must be UTC")
+        if doc["format"] == usb.FORMAT:
+            started = datetime.fromisoformat(doc["started_at"])
+            if (started.utcoffset() != timezone.utc.utcoffset(None)
+                    or type(doc["revision"]) is not int or not 0 < doc["revision"] < 2**63):
+                raise ValueError("invalid Windows session")
+            usb.validate_stats(doc["stats"])
+            return doc["id"], timestamp.isoformat(timespec="microseconds"), doc, hashlib.sha256(raw).hexdigest()
         recent = validate_recent(json.dumps(doc["recent"]))
-        if recent["positions"] != 42:
+        if recent.get("format") == usb.FORMAT or recent["positions"] != 42:
             raise ValueError("expected the AroundForty RB 42-position layout")
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"{path.name}: {error}") from error
@@ -187,8 +172,41 @@ def match_segment(db):
     return db.execute("INSERT INTO segments(start_reason) VALUES (?)", (reason,)).lastrowid
 
 
+def ingest_windows(db, capture):
+    capture_id, captured_at, doc, digest = capture
+    revision = doc["revision"]
+    previous = db.execute("""
+        SELECT sha256, started_at, revision, stats
+        FROM captures LEFT JOIN windows_sessions USING(id) WHERE id = ?
+    """, (capture_id,)).fetchone()
+    count = sum(doc["stats"]["presses"])
+    if previous:
+        old_digest, started, old_revision, old_stats = previous
+        if old_digest == digest:
+            return
+        if started != doc["started_at"] or old_revision == revision:
+            raise ValueError(f"conflicting copies of capture {capture_id}")
+        newer, older = doc["stats"], json.loads(old_stats)
+        if old_revision > revision:
+            newer, older = older, newer
+        if not usb.contains_previous(newer, older):
+            raise ValueError(f"conflicting copies of capture {capture_id}")
+        if old_revision > revision:
+            return
+        db.execute("UPDATE captures SET captured_at=?, event_count=?, sha256=? WHERE id=?",
+                   (captured_at, count, digest, capture_id))
+    else:
+        segment = db.execute("INSERT INTO segments(start_reason) VALUES ('unlinked')").lastrowid
+        db.execute("INSERT INTO captures VALUES (?, ?, ?, ?, 0, ?)",
+                   (capture_id, captured_at, segment, count, digest))
+    db.execute("INSERT OR REPLACE INTO windows_sessions VALUES (?, ?, ?, ?)",
+               (capture_id, doc["started_at"], revision, json.dumps(doc["stats"], separators=(",", ":"))))
+
+
 def ingest(db, capture):
     capture_id, captured_at, recent, digest = capture
+    if recent.get("format") == usb.FORMAT:
+        return ingest_windows(db, capture)
     previous = db.execute("SELECT sha256 FROM captures WHERE id = ?", (capture_id,)).fetchone()
     if previous:
         if previous[0] != digest:
@@ -215,12 +233,28 @@ def ingest(db, capture):
         """, (segment_id, capture_id))
 
 
+def has_windows(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='windows_sessions'").fetchone()
+
+
 def check_previous_publish(db, output):
     if not output.exists():
         return
     with closing(sqlite3.connect(output.resolve().as_uri() + "?mode=ro", uri=True)) as previous:
         present = dict(db.execute("SELECT id, sha256 FROM captures"))
+        advanced = set()
+        if has_windows(previous):
+            for session, started, revision, stats in previous.execute("SELECT * FROM windows_sessions"):
+                current = db.execute("SELECT started_at, revision, stats FROM windows_sessions WHERE id=?",
+                                     (session,)).fetchone()
+                if current and current[0] == started and current[1] > revision:
+                    if not usb.contains_previous(json.loads(current[2]), json.loads(stats)):
+                        raise ValueError(f"Windows session counters went backwards: {session}")
+                    # A newer cumulative snapshot legitimately has a new digest.
+                    advanced.add(session)
         for capture_id, digest in previous.execute("SELECT id, sha256 FROM captures"):
+            if capture_id in advanced:
+                continue
             if present.get(capture_id) != digest:
                 raise ValueError("Previously published records are missing or changed. "
                                  "Check OneDrive sync before publishing again.")
@@ -243,8 +277,12 @@ def build_database(directory, output, *, publishing=False):
                     ingest(db, load_capture(path))
             if publishing:
                 check_previous_publish(db, output)
-            summary = tuple(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-                            for table in ("captures", "presses", "segments", "gaps"))
+            counts = [db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+                      for table in ("captures", "presses", "segments", "gaps")]
+            counts[1] += db.execute("""
+                SELECT coalesce(sum(event_count), 0) FROM captures JOIN windows_sessions USING(id)
+            """).fetchone()[0]
+            summary = tuple(counts)
         with generated.open("rb") as source, atomic_output(output) as destination:
             shutil.copyfileobj(source, destination)
     return summary
@@ -292,6 +330,16 @@ def export_dashboard(database, output):
             ORDER BY captures.captured_at DESC, presses.capture_id DESC, presses.sequence DESC
             LIMIT 50
         """).fetchall()
+        windows = None
+        saved = None
+        if has_windows(db):
+            for started, saved, payload in db.execute("""
+                SELECT started_at, captured_at, stats FROM windows_sessions JOIN captures USING(id)
+                ORDER BY captured_at, id
+            """):
+                first = min(first, started)
+                windows = windows or usb.empty_stats()
+                usb.merge_stats(windows, json.loads(payload))
     doc = {
         "format": "aroundforty-analytics-history",
         "version": 1,
@@ -307,28 +355,65 @@ def export_dashboard(database, output):
         "event_layers": [event[3] for event in latest],
         "position_counts": position_counts,
     }
+    if windows:
+        usb.add_to_history(doc, windows, saved)
     with atomic_output(output) as handle:
         handle.write(json.dumps(doc, separators=(",", ":")).encode("utf-8") + b"\n")
 
 
-def port_file():
-    root = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".config"))
-    return root / "AroundFortyAnalytics" / "port.txt"
+class Recorder:
+    def __init__(self, directory, interval, logger=None):
+        self.directory = directory
+        self.interval = interval
+        self.logger = logger
+        self.active = {}
+        self.pending = {}
+        self.deadline = 0
+
+    def connect(self, handle):
+        self.active[handle] = (uuid4().hex, usb.Statistics())
+        print("AroundFortyRB USB connected.", flush=True)
+        log_status(self.logger, "connected")
+
+    def input(self, handle, make, flags, now):
+        capture_id, stats = self.active[handle]
+        revision = stats.revision
+        stats.feed(make, flags, now)
+        if stats.revision == revision:
+            return
+        if not revision:
+            stats.started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        self.pending[capture_id] = stats
+
+    def disconnect(self, handle):
+        del self.active[handle]
+        print("AroundFortyRB USB disconnected. Waiting for USB.", flush=True)
+        log_status(self.logger, "disconnected")
+        self.tick(time.monotonic(), force=True)
+
+    def tick(self, now, force=False):
+        if force or now >= self.deadline:
+            self.deadline = now + self.interval
+            try:
+                self.flush()
+            except OSError as error:
+                log_status(self.logger, "capture_error", detail=str(error))
+                print(f"Save failed (will retry): {error}", file=sys.stderr, flush=True)
+
+    def flush(self):
+        for capture_id, stats in list(self.pending.items()):
+            path = self.directory / "captures" / f"usb-{capture_id}.json"
+            doc = dict(format=usb.FORMAT, version=1, id=capture_id, revision=stats.revision,
+                       started_at=stats.started, captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+                       stats=stats.stats)
+            with atomic_output(path) as handle:
+                handle.write(json.dumps(doc, separators=(",", ":")).encode("utf-8") + b"\n")
+            del self.pending[capture_id]
+            print(f"Saved {sum(stats.stats['presses'])} mapped presses this session.", flush=True)
 
 
 def capture(args, directory):
-    import serial
-
-    port = args.port
-    if not port and args.interactive:
-        if port_file().is_file():
-            port = port_file().read_text(encoding="utf-8").strip()
-        if not port:
-            port = input("Analytics COM port (e.g. COM7): ").strip()
-    if not port:
-        raise ValueError("Specify your Analytics port with --port COM7.")
-    previous = None
-    remember = args.interactive
+    from windows_usb import WindowsUSB
     logger = None
     if args.connection_log:
         args.connection_log.parent.mkdir(parents=True, exist_ok=True)
@@ -336,38 +421,17 @@ def capture(args, directory):
         logger.setLevel(logging.INFO)
         logger.addHandler(RotatingFileHandler(args.connection_log, maxBytes=4 * 1024 * 1024,
                                               backupCount=3, encoding="utf-8"))
-    while True:
-        started = time.monotonic()
-        try:
-            recent = read_recent(port, logger)
-            if recent["positions"] != 42:
-                raise ValueError("expected the AroundForty RB 42-position layout")
-            if recent != previous:
-                path = save_capture(directory, recent)
-                print(f"Saved {recent['count']} retained presses: {path}", flush=True)
-                previous = recent
-            if remember:
-                with atomic_output(port_file()) as handle:
-                    handle.write(port.encode("utf-8") + b"\n")
-                remember = False
-        except (OSError, ValueError, serial.SerialException) as error:
-            log_status(logger, "capture_error", detail=str(error))
-            if args.interval is None:
-                raise ValueError(f"{port}: {error}") from error
-            print(f"{port}: {error} (retrying)", file=sys.stderr, flush=True)
-        if args.interval is None:
-            return
-        time.sleep(max(0, args.interval - (time.monotonic() - started)))
+    print(f"AroundFortyRB USB statistics -> {directory}. Ctrl+C to save and stop.", flush=True)
+    WindowsUSB().run(Recorder(directory, args.interval, logger))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    collect = sub.add_parser("capture", help="save one USB capture, or repeat with --interval")
-    collect.add_argument("--port", help="Analytics port, e.g. COM7")
-    collect.add_argument("--interval", type=int, metavar="SECONDS")
-    collect.add_argument("--interactive", action="store_true", help="prompt for and remember a port on this PC")
-    collect.add_argument("--connection-log", type=Path, help="record DIAG replies and capture errors locally")
+    sub.add_parser("check", help="count matching USB keyboards without registering for input")
+    collect = sub.add_parser("capture", help="record Windows USB keyboard statistics until Ctrl+C")
+    collect.add_argument("--interval", type=int, default=10, metavar="SECONDS")
+    collect.add_argument("--connection-log", type=Path, help="log USB connections and save errors locally")
     build = sub.add_parser("build", help="rebuild a closed SQLite snapshot from synced captures")
     target = build.add_mutually_exclusive_group(required=True)
     target.add_argument("--publish", action="store_true", help="replace analytics.sqlite3 in OneDrive (use one PC)")
@@ -376,9 +440,13 @@ def main():
     for command in (collect, build, export):
         command.add_argument("--directory", type=Path, help="shared capture folder (default OneDrive/AroundFortyAnalytics)")
     args = parser.parse_args()
-    if args.command == "capture" and args.interval is not None and args.interval < 1:
+    if args.command == "capture" and args.interval < 1:
         parser.error("--interval must be at least 1 second")
     try:
+        if args.command == "check":
+            from windows_usb import WindowsUSB
+            WindowsUSB().run(None, check_only=True)
+            return
         directory = args.directory or default_directory()
         if args.command == "capture":
             capture(args, directory)
@@ -390,10 +458,6 @@ def main():
             dashboard = directory / HISTORY_FILENAME
             export_dashboard(directory / "analytics.sqlite3", dashboard)
             print(f"Open {dashboard} in the web dashboard.")
-    except ModuleNotFoundError as error:
-        if error.name != "serial":
-            raise
-        parser.exit(1, "Install pyserial first: py -3 -m pip install pyserial\n")
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"{error}\n")
     except KeyboardInterrupt:
