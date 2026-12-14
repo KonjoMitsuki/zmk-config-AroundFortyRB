@@ -41,7 +41,7 @@
     </div>
     <p id="usb-status" class="hint" role="status"></p>
     <p id="notice" role="status" aria-live="polite"></p>
-    <p id="windows-note" class="hint" hidden>Windows USB の記録では、位置・左右・レイヤーを Win-Base（JIS）の出力から推定します。レイヤー切替だけの操作は含まれません。マクロや修飾キーで実際の打鍵と差が出ます。タイミングは Windows で受信した入力のみが対象です。</p>
+    <p id="windows-note" class="hint" hidden>Windows の記録（USB・Bluetooth LE）では、位置・左右・レイヤーを Win-Base（JIS）の出力から推定します。レイヤー切替だけの操作は含まれません。マクロや修飾キーで実際の打鍵と差が出ます。タイミングは Windows で受信した入力のみが対象です。</p>
     <p id="history-note" class="hint" hidden>OneDrive に保存された長期履歴を表示中です。履歴の区切りや連番の欠落をまたぐキー遷移は集計から外しています。</p>
     <div id="summary" class="summary"></div>
 
@@ -95,7 +95,7 @@
           </div>
         </div>
         <div id="pair-histogram"></div>
-        <p class="hint">集計対象は間隔250 ms未満です。左側を含む計測には左右間の通信遅延が影響します。</p>
+        <p class="hint">集計対象は間隔250 ms未満です。Bluetooth 接続時や左側を含む計測には通信遅延が影響します。</p>
       </div>
     </section>
 

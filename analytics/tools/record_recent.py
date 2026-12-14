@@ -22,6 +22,9 @@ from read_poc import validate_recent
 import usb_statistics as usb
 
 CAPTURE_FORMAT = "aroundforty-recent-capture"
+# Keep the original USB format readable by existing installations.
+WINDOWS_FORMATS = {"usb": usb.FORMAT, "ble": "aroundforty-windows-ble"}
+LABELS = {"usb": "USB", "ble": "Bluetooth LE"}
 HISTORY_FILENAME = "analytics-dashboard.json"
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -33,7 +36,8 @@ CREATE TABLE windows_sessions (
     id TEXT PRIMARY KEY REFERENCES captures(id),
     started_at TEXT NOT NULL,
     revision INTEGER NOT NULL,
-    stats TEXT NOT NULL
+    stats TEXT NOT NULL,
+    transport TEXT NOT NULL CHECK(transport IN ('usb', 'ble'))
 );
 CREATE TABLE captures (
     id TEXT PRIMARY KEY,
@@ -123,22 +127,23 @@ def load_capture(path):
         raise ValueError(f"{path.name}: capture is too large")
     try:
         doc = json.loads(raw)
-        if (not isinstance(doc, dict) or doc.get("format") not in (CAPTURE_FORMAT, usb.FORMAT)
+        if (not isinstance(doc, dict) or doc.get("format") not in (CAPTURE_FORMAT, *WINDOWS_FORMATS.values())
                 or type(doc.get("version")) is not int or doc["version"] != 1
                 or not isinstance(doc.get("id"), str) or not re.fullmatch("[a-f0-9]{32}", doc["id"])):
             raise ValueError("invalid capture header")
         timestamp = datetime.fromisoformat(doc["captured_at"])
         if timestamp.utcoffset() != timezone.utc.utcoffset(None):
             raise ValueError("capture time must be UTC")
-        if doc["format"] == usb.FORMAT:
+        if doc["format"] in WINDOWS_FORMATS.values():
             started = datetime.fromisoformat(doc["started_at"])
             if (started.utcoffset() != timezone.utc.utcoffset(None)
                     or type(doc["revision"]) is not int or not 0 < doc["revision"] < 2**63):
                 raise ValueError("invalid Windows session")
+            doc["transport"] = next(k for k, fmt in WINDOWS_FORMATS.items() if fmt == doc["format"])
             usb.validate_stats(doc["stats"])
             return doc["id"], timestamp.isoformat(timespec="microseconds"), doc, hashlib.sha256(raw).hexdigest()
         recent = validate_recent(json.dumps(doc["recent"]))
-        if recent.get("format") == usb.FORMAT or recent["positions"] != 42:
+        if recent.get("format") in WINDOWS_FORMATS.values() or recent["positions"] != 42:
             raise ValueError("expected the AroundForty RB 42-position layout")
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"{path.name}: {error}") from error
@@ -176,15 +181,15 @@ def ingest_windows(db, capture):
     capture_id, captured_at, doc, digest = capture
     revision = doc["revision"]
     previous = db.execute("""
-        SELECT sha256, started_at, revision, stats
+        SELECT sha256, started_at, revision, stats, transport
         FROM captures LEFT JOIN windows_sessions USING(id) WHERE id = ?
     """, (capture_id,)).fetchone()
     count = sum(doc["stats"]["presses"])
     if previous:
-        old_digest, started, old_revision, old_stats = previous
+        old_digest, started, old_revision, old_stats, old_transport = previous
         if old_digest == digest:
             return
-        if started != doc["started_at"] or old_revision == revision:
+        if started != doc["started_at"] or old_revision == revision or old_transport != doc["transport"]:
             raise ValueError(f"conflicting copies of capture {capture_id}")
         newer, older = doc["stats"], json.loads(old_stats)
         if old_revision > revision:
@@ -199,13 +204,14 @@ def ingest_windows(db, capture):
         segment = db.execute("INSERT INTO segments(start_reason) VALUES ('unlinked')").lastrowid
         db.execute("INSERT INTO captures VALUES (?, ?, ?, ?, 0, ?)",
                    (capture_id, captured_at, segment, count, digest))
-    db.execute("INSERT OR REPLACE INTO windows_sessions VALUES (?, ?, ?, ?)",
-               (capture_id, doc["started_at"], revision, json.dumps(doc["stats"], separators=(",", ":"))))
+    db.execute("INSERT OR REPLACE INTO windows_sessions VALUES (?, ?, ?, ?, ?)",
+               (capture_id, doc["started_at"], revision, json.dumps(doc["stats"], separators=(",", ":")),
+                doc["transport"]))
 
 
 def ingest(db, capture):
     capture_id, captured_at, recent, digest = capture
-    if recent.get("format") == usb.FORMAT:
+    if recent.get("format") in WINDOWS_FORMATS.values():
         return ingest_windows(db, capture)
     previous = db.execute("SELECT sha256 FROM captures WHERE id = ?", (capture_id,)).fetchone()
     if previous:
@@ -237,6 +243,12 @@ def has_windows(db):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='windows_sessions'").fetchone()
 
 
+def transport_column(db):
+    # Databases generated before Bluetooth support only contain USB sessions.
+    columns = db.execute("PRAGMA table_info(windows_sessions)")
+    return "transport" if any(row[1] == "transport" for row in columns) else "'usb'"
+
+
 def check_previous_publish(db, output):
     if not output.exists():
         return
@@ -244,10 +256,13 @@ def check_previous_publish(db, output):
         present = dict(db.execute("SELECT id, sha256 FROM captures"))
         advanced = set()
         if has_windows(previous):
-            for session, started, revision, stats in previous.execute("SELECT * FROM windows_sessions"):
-                current = db.execute("SELECT started_at, revision, stats FROM windows_sessions WHERE id=?",
+            sessions = previous.execute(f"""
+                SELECT id, started_at, revision, stats, {transport_column(previous)} FROM windows_sessions
+            """)
+            for session, started, revision, stats, route in sessions:
+                current = db.execute("SELECT started_at, revision, stats, transport FROM windows_sessions WHERE id=?",
                                      (session,)).fetchone()
-                if current and current[0] == started and current[1] > revision:
+                if current and current[0] == started and current[1] > revision and current[3] == route:
                     if not usb.contains_previous(json.loads(current[2]), json.loads(stats)):
                         raise ValueError(f"Windows session counters went backwards: {session}")
                     # A newer cumulative snapshot legitimately has a new digest.
@@ -332,14 +347,18 @@ def export_dashboard(database, output):
         """).fetchall()
         windows = None
         saved = None
+        counts = {"usb": 0, "ble": 0}
         if has_windows(db):
-            for started, saved, payload in db.execute("""
-                SELECT started_at, captured_at, stats FROM windows_sessions JOIN captures USING(id)
+            for started, saved, payload, route in db.execute(f"""
+                SELECT started_at, captured_at, stats, {transport_column(db)}
+                FROM windows_sessions JOIN captures USING(id)
                 ORDER BY captured_at, id
             """):
                 first = min(first, started)
                 windows = windows or usb.empty_stats()
-                usb.merge_stats(windows, json.loads(payload))
+                stats = json.loads(payload)
+                counts[route] += sum(stats["presses"])
+                usb.merge_stats(windows, stats)
     doc = {
         "format": "aroundforty-analytics-history",
         "version": 1,
@@ -357,6 +376,8 @@ def export_dashboard(database, output):
     }
     if windows:
         usb.add_to_history(doc, windows, saved)
+        # Retain the history v1 field name for existing dashboards.
+        doc["windows_usb"].update(by_transport=counts, latest_transport=route)
     with atomic_output(output) as handle:
         handle.write(json.dumps(doc, separators=(",", ":")).encode("utf-8") + b"\n")
 
@@ -366,29 +387,45 @@ class Recorder:
         self.directory = directory
         self.interval = interval
         self.logger = logger
-        self.active = {}
+        self.routes = {}
+        self.current = None
         self.pending = {}
         self.deadline = 0
 
-    def connect(self, handle):
-        self.active[handle] = (uuid4().hex, usb.Statistics())
-        print("AroundFortyRB USB connected.", flush=True)
-        log_status(self.logger, "connected")
+    def connect(self, handle, route="usb"):
+        self.routes[handle] = route
+        print(f"AroundFortyRB {LABELS[route]} detected.", flush=True)
+        log_status(self.logger, "detected", transport=route)
 
     def input(self, handle, make, flags, now):
-        capture_id, stats = self.active[handle]
+        route = self.routes[handle]
+        # Windows can keep the paired BLE node around while USB is active.
+        # Only reports determine which transport is in use. Never bridge a switch.
+        switching = not self.current or self.current[0] != handle
+        if switching:
+            # A late release from the old endpoint must not interrupt the new one.
+            if flags & 1:
+                return
+            capture_id, stats = uuid4().hex, usb.Statistics()
+        else:
+            _, capture_id, stats = self.current
         revision = stats.revision
         stats.feed(make, flags, now)
         if stats.revision == revision:
             return
-        if not revision:
+        if switching:
+            self.current = (handle, capture_id, stats)
             stats.started = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-        self.pending[capture_id] = stats
+            print(f"Recording AroundFortyRB via {LABELS[route]}.", flush=True)
+            log_status(self.logger, "recording", transport=route)
+        self.pending[capture_id] = (route, stats)
 
     def disconnect(self, handle):
-        del self.active[handle]
-        print("AroundFortyRB USB disconnected. Waiting for USB.", flush=True)
-        log_status(self.logger, "disconnected")
+        route = self.routes.pop(handle)
+        if self.current and self.current[0] == handle:
+            self.current = None
+        print(f"AroundFortyRB {LABELS[route]} disconnected.", flush=True)
+        log_status(self.logger, "disconnected", transport=route)
         self.tick(time.monotonic(), force=True)
 
     def tick(self, now, force=False):
@@ -401,19 +438,19 @@ class Recorder:
                 print(f"Save failed (will retry): {error}", file=sys.stderr, flush=True)
 
     def flush(self):
-        for capture_id, stats in list(self.pending.items()):
-            path = self.directory / "captures" / f"usb-{capture_id}.json"
-            doc = dict(format=usb.FORMAT, version=1, id=capture_id, revision=stats.revision,
+        for capture_id, (route, stats) in list(self.pending.items()):
+            path = self.directory / "captures" / f"{route}-{capture_id}.json"
+            doc = dict(format=WINDOWS_FORMATS[route], version=1, id=capture_id, revision=stats.revision,
                        started_at=stats.started, captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
                        stats=stats.stats)
             with atomic_output(path) as handle:
                 handle.write(json.dumps(doc, separators=(",", ":")).encode("utf-8") + b"\n")
             del self.pending[capture_id]
-            print(f"Saved {sum(stats.stats['presses'])} mapped presses this session.", flush=True)
+            print(f"Saved {sum(stats.stats['presses'])} mapped presses this {LABELS[route]} session.", flush=True)
 
 
 def capture(args, directory):
-    from windows_usb import WindowsUSB
+    from windows_usb import WindowsKeyboards
     logger = None
     if args.connection_log:
         args.connection_log.parent.mkdir(parents=True, exist_ok=True)
@@ -421,17 +458,17 @@ def capture(args, directory):
         logger.setLevel(logging.INFO)
         logger.addHandler(RotatingFileHandler(args.connection_log, maxBytes=4 * 1024 * 1024,
                                               backupCount=3, encoding="utf-8"))
-    print(f"AroundFortyRB USB statistics -> {directory}. Ctrl+C to save and stop.", flush=True)
-    WindowsUSB().run(Recorder(directory, args.interval, logger))
+    print(f"AroundFortyRB USB + Bluetooth LE statistics -> {directory}. Ctrl+C to save and stop.", flush=True)
+    WindowsKeyboards().run(Recorder(directory, args.interval, logger))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="count matching USB keyboards without registering for input")
-    collect = sub.add_parser("capture", help="record Windows USB keyboard statistics until Ctrl+C")
+    sub.add_parser("check", help="count matching USB and Bluetooth LE keyboards without registering for input")
+    collect = sub.add_parser("capture", help="record Windows USB and Bluetooth LE keyboard statistics until Ctrl+C")
     collect.add_argument("--interval", type=int, default=10, metavar="SECONDS")
-    collect.add_argument("--connection-log", type=Path, help="log USB connections and save errors locally")
+    collect.add_argument("--connection-log", type=Path, help="log connections and save errors locally")
     build = sub.add_parser("build", help="rebuild a closed SQLite snapshot from synced captures")
     target = build.add_mutually_exclusive_group(required=True)
     target.add_argument("--publish", action="store_true", help="replace analytics.sqlite3 in OneDrive (use one PC)")
@@ -444,8 +481,8 @@ def main():
         parser.error("--interval must be at least 1 second")
     try:
         if args.command == "check":
-            from windows_usb import WindowsUSB
-            WindowsUSB().run(None, check_only=True)
+            from windows_usb import WindowsKeyboards
+            WindowsKeyboards().run(None, check_only=True)
             return
         directory = args.directory or default_directory()
         if args.command == "capture":

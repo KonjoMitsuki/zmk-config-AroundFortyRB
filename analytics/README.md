@@ -1,13 +1,13 @@
 # AroundForty RB の打鍵分析
 
-通常版の AroundForty RB を USB 有線で使うときに、Windows で打鍵を集計します。通常版を使っている場合、ファームウェアの書き換えは不要です。COM ポート、pyserial、Studio のアンロックも使いません。
+通常版の AroundForty RB を USB 有線または Bluetooth LE で使うときに、Windows で打鍵を集計します。通常版を使っている場合、ファームウェアの書き換えは不要です。COM ポート、pyserial、Studio のアンロックも使いません。
 
 ## 初回の起動と移行
 
 1. Windows 版 Python 3.10 以降と `py -3` を用意します。各 PC で同じ OneDrive フォルダを同期します。
 2. 旧版の記録ウィンドウを閉じます。旧 Analytics 版のファームが残っている場合は、通常版の右側に戻した後で使ってください。すでに通常版ならそのままです。古い `captures` は残します。
-3. 右側を USB 接続し、[record_analytics.cmd](tools/record_analytics.cmd) を開きます。`AroundFortyRB USB connected.` が表示されたら計測中です。ほかのアプリを使っている間も動きます。外すと待機し、再接続すると新しい区間で再開します。二重起動は同じ Windows セッション内で防ぎます。
-4. 変更があれば既定で10秒ごとに保存します。停止するときはウィンドウで **Ctrl+C** を押してください。USB 切断時と Ctrl+C でも保存します。強制終了時は最後の保存以降の集計が失われることがあります。
+3. 右側を USB または Bluetooth で Windows に接続し、[record_analytics.cmd](tools/record_analytics.cmd) を開きます。`detected` は機器の認識を示します。最初の入力を受け取ると `Recording AroundFortyRB via USB.` または `Recording AroundFortyRB via Bluetooth LE.` と表示します。ほかのアプリを使っている間も動きます。二重起動は同じ Windows セッション内で防ぎます。
+4. 変更があれば既定で10秒ごとに保存します。停止するときはウィンドウで **Ctrl+C** を押してください。機器の取り外しを検知したときと Ctrl+C でも保存します。強制終了時は最後の保存以降の集計が失われることがあります。
 5. 同期後、更新用の PC 1台で [build_analytics_db.cmd](tools/build_analytics_db.cmd) を開きます。`analytics.sqlite3` と `analytics-dashboard.json` を更新します。
 6. [ダッシュボード](dashboard/index.html) をブラウザで開き、「JSONを開く」で `analytics-dashboard.json` を選ぶか、ドラッグ＆ドロップします。更新時は手順5と6を繰り返します。「旧版のCOMから取得」は旧ファーム専用です。
 
@@ -17,7 +17,9 @@
 py -3 -B analytics/tools/record_recent.py check
 ```
 
-通常版を有線接続した状態で1台、抜いた状態や Bluetooth 接続だけのときに0台となることを確認してください。Windows の [Raw Input](https://learn.microsoft.com/en-us/windows/win32/inputdev/about-raw-input) のキーボードごとに、HID の VID/PID (`1D50:615E`)、USB 親インターフェース、製品名 `AroundFortyRB` を照合します。製品名が異なる機器や識別できない機器は対象外です。充電用に USB がつながっていても、Bluetooth 経由の入力は集計しません。
+この PC で認識したキーボードの数を `AroundFortyRB detected: USB=1, Bluetooth LE=1` のように表示します。ペアリング済みの機器は、入力に使っていないときも表示されることがあります。両方の経路が表示されても、実際に打鍵が届いた経路でだけ集計します。出力先を別の PC やスマートフォンに切り替えた場合、その間の打鍵はこの PC に届きません。
+
+Windows の [Raw Input](https://learn.microsoft.com/en-us/windows/win32/inputdev/about-raw-input) で入力元を判別します。USB は VID/PID（`1D50:615E`）と USB 親インターフェースの製品名を照合します。Bluetooth は同じ VID/PID の HID サービスと、対応するペアリング機器の名前 `AroundFortyRB` を照合します。名前を変更した場合など、識別できない機器は対象外です。Bluetooth アドレスは保存しません。左右間の無線通信や Studio 接続にはアクセスしません。
 
 ### 自動起動を使う場合
 
@@ -33,22 +35,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\tools\install_an
 
 既定の保存先は `OneDrive\AroundFortyAnalytics` です。複数の OneDrive がある場合は、両方の cmd に `--directory "共有フォルダのフルパス"`、自動起動の登録には `-Directory "共有フォルダのフルパス"` を指定します。同期構成は[構成図](architecture.html)を参照してください。
 
-各 PC は USB 接続ごとに別の ID を使い、`captures/usb-<ID>.json` の累計を更新します。保存に失敗した場合はメモリに保持し、次の保存時に再試行します。DB は毎回すべてのファイルから再構築します。同期されたコピーのうち同じ ID の新しい累計を一度だけ反映します。前回公開分が欠けていたり、カウンターが減っていたりすると更新を止めます。同期状態を確認し、再実行してください。
+各 PC は入力元が切り替わるたびに新しい区間を開始し、`captures/usb-<ID>.json` または `captures/ble-<ID>.json` の累計を更新します。USB と Bluetooth の切り替えをまたぐ遷移や押下間隔は計上しません。保存に失敗した場合はメモリに保持し、次の保存時に再試行します。DB は毎回すべてのファイルから再構築します。同期されたコピーのうち同じ ID の新しい累計を一度だけ反映します。前回公開分が欠けていたり、カウンターが減っていたりすると更新を止めます。同期状態を確認し、再実行してください。
 
-旧版の履歴は引き続き SQLite の `presses` に、新しい累計は `windows_sessions` に入ります。旧版の履歴と新しい累計は、ダッシュボードの打鍵分布・遷移・レイヤー別件数に合算します。旧版の履歴には押下時間がないため、長期履歴のタイミングは Windows 分だけです。DB からの JSON 再出力には `py -3 analytics/tools/record_recent.py export` が使えます。
+旧版の履歴は引き続き SQLite の `presses` に、新しい累計は `windows_sessions` に入ります。旧版の履歴と新しい累計は、ダッシュボードの打鍵分布・遷移・レイヤー別件数に合算します。旧版の履歴には押下時間がないため、長期履歴のタイミングは Windows 分だけです。「計測品質と保存状態」で USB と Bluetooth の打鍵数を確認できます。USB のみ対応していた Windows 版の DB も読み込めます。DB からの JSON 再出力には `py -3 analytics/tools/record_recent.py export` が使えます。
 
 ## 計測できる内容
 
 | 指標 | Windows での扱い |
 |---|---|
 | 42位置の打鍵数・左右・レイヤー | このブランチの Win-Base（JIS）を優先し、出力から L0、L2、L4、L6 の割り当てを推定 |
-| 押下時間・同一キー間隔・直前の押下からの間隔 | Windows の受信時刻を使用。旧版と同じ8区間 |
+| 押下時間・同一キー間隔・直前の押下からの間隔 | Windows の受信時刻を使用。旧版と同じ8区間。Bluetooth の通信遅延も含む |
 | 指定ペアの押下間隔・重なり | 旧版の既定ペア Q と W（位置0、1）。250 ms 未満を6区間で集計 |
 | 有向のキー遷移 | 接続中の連続した押下を集計。未割り当ての押下や区間の境界をまたぐ遷移は除外 |
 | 直近の打鍵 | 最新の接続で位置を推定できた直近50打鍵のキー別件数。過去の旧版データは従来どおり順序も表示 |
 | 計測品質 | 左右の解放数、リピート、対応する押下がない解放、位置不明、時刻の除外数 |
 
-**推定の限界**　通常の USB レポートは ZMK が処理した後の出力です。レイヤー切替だけの長押し、マウス操作、コンボの元のキー、左右間の通信状態は見えません。同じ出力に複数の候補がある場合や、マクロ・修飾キーを含む場合は、位置や回数が実際と異なることがあります。例えば Shift は位置34として数え、Esc や Tab は位置不明として除外します。Studio の変更や大西配列への切替は自動追従しません。ダッシュボードの表示ラベルを変更しても推定方法は変わりません。
+**推定の限界**　通常の HID レポートは ZMK が処理した後の出力です。レイヤー切替だけの長押し、マウス操作、コンボの元のキー、左右間の通信状態は見えません。同じ出力に複数の候補がある場合や、マクロ・修飾キーを含む場合は、位置や回数が実際と異なることがあります。例えば Shift は位置34として数え、Esc や Tab は位置不明として除外します。Studio の変更や大西配列への切替は自動追従しません。ダッシュボードの表示ラベルを変更しても推定方法は変わりません。
 
 **記録内容**　新しいファイルに入力文字列、個々のスキャンコード、打鍵順、アプリ名は保存しません。遷移などの統計から入力の傾向を推測できるため、保存先の共有範囲に注意してください。旧版の履歴には個別の打鍵順が含まれます。
 
@@ -58,7 +60,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\analytics\tools\install_an
 python -B -m unittest discover -s analytics/tests -v
 ```
 
-実機での確認には空のフォルダを用意して `record_analytics.cmd --directory "フォルダのフルパス"` で記録を開始します。Q と W を離して順に押し、W を長押ししてもリピートで件数が増えないことを確認します。別のキーボードや Bluetooth での入力が加算されないこと、再接続後に集計が再開することを、同じフォルダを指定した DB 更新とダッシュボードで確認できます。
+実機での確認には空のフォルダを用意して `record_analytics.cmd --directory "フォルダのフルパス"` で記録を開始します。Q と W を離して順に押し、W を長押ししてもリピートで件数が増えないことを確認します。USB と Bluetooth を切り替えて接続別の件数が増えること、別のキーボードの打鍵が加算されないことを、同じフォルダを指定した DB 更新とダッシュボードで確認できます。
 
 ---
 

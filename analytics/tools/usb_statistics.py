@@ -1,4 +1,4 @@
-"""Aggregate USB keyboard reports without retaining a transcript of user input."""
+"""Aggregate Windows keyboard reports without retaining a transcript of user input."""
 
 from bisect import bisect_right
 from collections import deque
@@ -71,7 +71,7 @@ def validate_stats(stats):
             or [sum(row) for row in stats["layers"]] != stats["presses"]
             or sum(stats["recent"]) != min(50, sum(stats["presses"]))
             or any(a > b for a, b in zip(stats["recent"], stats["presses"]))):
-        raise ValueError("invalid Windows USB statistics")
+        raise ValueError("invalid Windows keyboard statistics")
 
 
 def merge_stats(total, stats):

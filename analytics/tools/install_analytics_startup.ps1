@@ -50,7 +50,7 @@ if ($LogConnection) {
 }
 $shortcut.WorkingDirectory = $runtime
 $shortcut.WindowStyle = 1
-$shortcut.Description = 'Record AroundForty RB USB statistics to OneDrive when signing in'
+$shortcut.Description = 'Record AroundForty RB USB and Bluetooth LE statistics to OneDrive when signing in'
 $shortcut.Save()
 
 $installed = $shell.CreateShortcut($shortcutPath)
@@ -58,5 +58,5 @@ if ($installed.TargetPath -ne $python -or $installed.Arguments -ne $shortcut.Arg
     throw 'The Startup shortcut could not be verified.'
 }
 Write-Output "Startup: $shortcutPath"
-Write-Output "Recording: AroundFortyRB USB statistics every $Interval seconds"
+Write-Output "Recording: AroundFortyRB USB and Bluetooth LE statistics every $Interval seconds"
 Write-Output "OneDrive: $Directory"

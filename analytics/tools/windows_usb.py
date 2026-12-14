@@ -1,4 +1,4 @@
-"""Device selection and Windows Raw Input transport for AroundForty RB statistics."""
+"""Device selection and Windows USB and Bluetooth LE Raw Input for AroundForty RB statistics."""
 
 import ctypes as C
 from ctypes import wintypes as W
@@ -8,21 +8,40 @@ import time
 from uuid import UUID
 
 
+USB_MODEL = re.compile(r"VID_1D50&PID_615E&MI_[0-9A-F]{2}")
+# BLE HID service, Bluetooth SIG vendor namespace, and ZMK's PnP ID.
+BLE_MODEL = re.compile(r"\{00001812-0000-1000-8000-00805F9B34FB\}_DEV_VID&011D50_PID&615E"
+                       r"_REV&[0-9A-F]{4}_([0-9A-F]{12})")
+BUS_DESCRIPTION = UUID("540b947e-8b40-45bc-a8a2-6a0b894cbda2").bytes_le + (4).to_bytes(4, "little")
+FRIENDLY_NAME = UUID("a45c254e-df1c-4efd-8020-67d146a850e0").bytes_le + (14).to_bytes(4, "little")
+
+
 def keyboard_instance(path):
-    # Raw Input names are HID interface paths. Require the composite USB interface,
-    # not just ZMK's shared VID/PID (which also appears on unrelated keyboards).
     parts = path.upper().split("#")
-    if (len(parts) != 4 or parts[0] != r"\\?\HID"
-            or not re.fullmatch(r"VID_1D50&PID_615E&MI_[0-9A-F]{2}(?:&COL[0-9A-F]{2})?", parts[1])
-            or not parts[2]):
+    if len(parts) != 4 or parts[0] != r"\\?\HID" or not parts[2]:
+        return None
+    model = re.sub(r"&COL[0-9A-F]{2}$", "", parts[1])
+    if not (USB_MODEL.fullmatch(model) or BLE_MODEL.fullmatch(model)):
         return None
     return "HID\\" + parts[1] + "\\" + parts[2]
 
 
-def is_target(path, parent_id, product):
-    return (keyboard_instance(path) is not None
-            and re.fullmatch(r"USB\\VID_1D50&PID_615E&MI_[0-9A-F]{2}\\[^\\]+", parent_id.upper()) is not None
-            and product == "AroundFortyRB")
+def identify(instance, parent_id, name, device_id=None):
+    """Require one consistent PnP chain. Never accept a name or a VID/PID alone."""
+    if name != "AroundFortyRB":
+        return None
+    model = re.sub(r"&COL[0-9A-F]{2}$", "", instance.split("\\")[1])
+    parent = parent_id.upper().split("\\")
+    if len(parent) != 3 or parent[1] != model or not parent[2]:
+        return None
+    if parent[0] == "USB" and USB_MODEL.fullmatch(model):
+        return "usb"
+    ble = BLE_MODEL.fullmatch(model)
+    if ble and parent[0] == "BTHLEDEVICE" and device_id:
+        device = device_id.upper().split("\\")
+        if len(device) == 3 and device[:2] == ["BTHLE", "DEV_" + ble[1]] and device[2]:
+            return "ble"
+    return None
 
 
 WM_INPUT_DEVICE_CHANGE = 0x00fe
@@ -59,7 +78,7 @@ def api(dll, name, result, *args):
     return fn
 
 
-class WindowsUSB:
+class WindowsKeyboards:
     def __init__(self):
         if sys.platform != "win32":
             raise ValueError("Run capture with Windows Python (py -3).")
@@ -84,26 +103,39 @@ class WindowsUSB:
         self.wait = api(user, "MsgWaitForMultipleObjectsEx", W.DWORD, W.DWORD, ptr, W.DWORD, W.DWORD, W.DWORD)
         self.read = api(user, "GetRawInputData", W.UINT, W.HANDLE, W.UINT, ptr, ptr, W.UINT)
 
-    def matches(self, handle):
+    def _name(self, node, key):
+        value = C.create_unicode_buffer(256)
+        kind, size = W.DWORD(), W.DWORD(C.sizeof(value))
+        if self.property(node, key, C.byref(kind), value, C.byref(size), 0) or kind.value != 18:
+            return None
+        return value.value
+
+    def _parent(self, node):
+        parent = W.DWORD()
+        instance = C.create_unicode_buffer(256)
+        if (self.parent(C.byref(parent), node, 0)
+                or self.device_id(parent, instance, len(instance), 0)):
+            return None, ""
+        return parent, instance.value
+
+    def transport(self, handle):
         path = C.create_unicode_buffer(1024)
         length = W.UINT(len(path))
         if self.info(handle, 0x20000007, path, C.byref(length)) >= len(path):  # RIDI_DEVICENAME
-            return False
+            return None
         instance = keyboard_instance(path.value)
-        node, parent = W.DWORD(), W.DWORD()
-        if (not instance or self.locate(C.byref(node), instance, 0)
-                or self.parent(C.byref(parent), node, 0)):
-            return False
-        parent_id = C.create_unicode_buffer(256)
-        if self.device_id(parent, parent_id, len(parent_id), 0):
-            return False
-        # DEVPKEY_Device_BusReportedDeviceDesc on the USB interface parent.
-        key = UUID("540b947e-8b40-45bc-a8a2-6a0b894cbda2").bytes_le + (4).to_bytes(4, "little")
-        product = C.create_unicode_buffer(256)
-        kind, size = W.DWORD(), W.DWORD(C.sizeof(product))
-        if self.property(parent, key, C.byref(kind), product, C.byref(size), 0) or kind.value != 18:
-            return False
-        return is_target(path.value, parent_id.value, product.value)
+        node = W.DWORD()
+        if not instance or self.locate(C.byref(node), instance, 0):
+            return None
+        parent, parent_id = self._parent(node)
+        if parent_id.upper().startswith("USB\\"):
+            return identify(instance, parent_id, self._name(parent, BUS_DESCRIPTION))
+        if parent_id.upper().startswith("BTHLEDEVICE\\"):
+            # The HID service has a generic name. The paired radio owns the friendly name.
+            radio, radio_id = self._parent(parent)
+            if radio_id:
+                return identify(instance, parent_id, self._name(radio, FRIENDLY_NAME), radio_id)
+        return None
 
     def keyboards(self):
         for _ in range(3):  # The list can grow between the two calls.
@@ -113,7 +145,8 @@ class WindowsUSB:
             devices = (Device * count.value)()
             size = self.devices(devices, C.byref(count), C.sizeof(Device))
             if size <= len(devices):
-                return {d.handle for d in devices[:size] if d.kind == 1 and self.matches(d.handle)}
+                return {d.handle: route for d in devices[:size]
+                        if d.kind == 1 and (route := self.transport(d.handle))}
         raise C.WinError(C.get_last_error())
 
     def run(self, recorder, *, check_only=False):
@@ -129,7 +162,8 @@ class WindowsUSB:
             if not window:
                 raise C.WinError(C.get_last_error())
             if check_only:
-                print(f"Matching AroundFortyRB USB keyboards: {len(self.keyboards())}")
+                routes = list(self.keyboards().values())
+                print(f"AroundFortyRB detected: USB={routes.count('usb')}, Bluetooth LE={routes.count('ble')}")
                 return
             # RIDEV_INPUTSINK | RIDEV_DEVNOTIFY. Leave normal keyboard processing intact.
             registration = Registration(1, 6, 0x2100, window)
@@ -148,7 +182,7 @@ class WindowsUSB:
 
     def _pump(self, window, recorder):
         message, header, packet = Message(), Header(), Keyboard()
-        targets = set()
+        targets = {}
         refresh = 0
         while True:
             now = time.monotonic()
@@ -157,12 +191,12 @@ class WindowsUSB:
                     found = self.keyboards()
                 except OSError as error:
                     # Device churn can invalidate the list. Clear the allowlist until rechecked.
-                    print(f"Unable to check USB keyboards (will retry): {error}", file=sys.stderr, flush=True)
-                    found = set()
-                for handle in targets - found:
+                    print(f"Unable to check keyboards (will retry): {error}", file=sys.stderr, flush=True)
+                    found = {}
+                for handle, _ in targets.items() - found.items():
                     recorder.disconnect(handle)
-                for handle in found - targets:
-                    recorder.connect(handle)
+                for handle, route in found.items() - targets.items():
+                    recorder.connect(handle, route)
                 targets, refresh = found, now + 5
             recorder.tick(now)
             if self.wait(0, None, 100, 0x04ff, 4) == 0xffffffff:
@@ -173,7 +207,7 @@ class WindowsUSB:
                 if message.window == window and message.message == WM_INPUT_DEVICE_CHANGE:
                     handle = message.lparam
                     if message.wparam == 2 and handle in targets:  # GIDC_REMOVAL
-                        targets.remove(handle)
+                        del targets[handle]
                         recorder.disconnect(handle)
                     refresh = 0
                     break

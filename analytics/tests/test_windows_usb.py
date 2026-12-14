@@ -5,6 +5,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -20,7 +21,8 @@ class UsbReports(unittest.TestCase):
     def test_only_matching_usb_interface_and_product(self):
         path = r"\\?\HID#VID_1D50&PID_615E&MI_02&Col01#test#{guid}"
         parent = r"USB\VID_1D50&PID_615E&MI_02\test"
-        self.assertTrue(windows_usb.is_target(path, parent, "AroundFortyRB"))
+        instance = windows_usb.keyboard_instance(path)
+        self.assertEqual(windows_usb.identify(instance, parent, "AroundFortyRB"), "usb")
         for device, ancestor, product in [
             (path, parent, "Other ZMK"),
             (path, parent, "AroundFortyRB Analytics PoC"),
@@ -29,11 +31,32 @@ class UsbReports(unittest.TestCase):
             (path.replace("&MI_02", ""), parent, "AroundFortyRB"),
             ("", parent, "AroundFortyRB"),
         ]:
-            self.assertFalse(windows_usb.is_target(device, ancestor, product))
+            instance = windows_usb.keyboard_instance(device)
+            self.assertFalse(instance and windows_usb.identify(instance, ancestor, product))
+
+    def test_bluetooth_requires_hid_service_vendor_and_matching_named_radio(self):
+        model = "{00001812-0000-1000-8000-00805f9b34fb}_DEV_VID&011D50_PID&615E_REV&0001_123456abcdef"
+        path = rf"\\?\HID#{model}&Col01#test#{{guid}}"
+        parent = rf"BTHLEDEVICE\{model}\test"
+        device = r"BTHLE\Dev_123456ABCDEF\test"
+        instance = windows_usb.keyboard_instance(path)
+        self.assertEqual(windows_usb.identify(instance, parent, "AroundFortyRB", device), "ble")
+        for bad in (path.replace("1812", "180f"), path.replace("011D50", "021D50"),
+                    path.replace("615E", "615F")):
+            self.assertIsNone(windows_usb.keyboard_instance(bad))
+        for service, name, radio in [
+            (parent, "Other ZMK", device),
+            (parent, None, device),
+            (parent, "AroundFortyRB", None),
+            (parent, "AroundFortyRB", device.replace("ABCDEF", "000000")),
+            (parent.replace("BTHLEDEVICE", "USB"), "AroundFortyRB", device),
+            (parent.replace("123456", "654321"), "AroundFortyRB", device),
+        ]:
+            self.assertIsNone(windows_usb.identify(instance, service, name, radio))
 
     def test_transport_skips_other_device_payloads_and_stops_on_detach(self):
-        transport = object.__new__(windows_usb.WindowsUSB)
-        transport.keyboards = Mock(side_effect=[{42}, set()])
+        transport = object.__new__(windows_usb.WindowsKeyboards)
+        transport.keyboards = Mock(side_effect=[{42: "ble"}, {}])
         transport.wait = Mock(return_value=0)
         transport.dispatch = Mock()
         messages = iter([(windows_usb.WM_INPUT, 0, 7), (windows_usb.WM_INPUT, 0, 42),
@@ -61,7 +84,7 @@ class UsbReports(unittest.TestCase):
         recording = Mock()
         transport._pump(5, recording)
         self.assertEqual(payloads, [42])
-        recording.connect.assert_called_once_with(42)
+        recording.connect.assert_called_once_with(42, "ble")
         recording.input.assert_called_once_with(42, 16, 0, 100)
         recording.disconnect.assert_called_once_with(42)
 
@@ -148,6 +171,54 @@ class UsbStorage(unittest.TestCase):
         self.assertEqual(doc["timing"]["hold"][37][1], 1)
         self.assertEqual(doc["timing"]["pairs"][0]["overlap"][1][1], 1)
         self.assertEqual(len(doc["events"]), 2)
+
+    def test_switches_while_both_interfaces_stay_present(self):
+        self.rec.connect(2, "ble")
+        for index, (handle, key) in enumerate([(2, 16), (2, 17), (1, 16), (2, 17)]):
+            self.rec.input(handle, key, 0, index * 30)
+            self.rec.input(handle, key, 1, index * 30 + 10)
+        self.rec.flush()
+        summary, doc = self.publish()
+        self.assertEqual(summary, (3, 4, 3, 0))
+        self.assertEqual(doc["windows_usb"]["by_transport"], {"usb": 1, "ble": 3})
+        self.assertEqual(doc["windows_usb"]["latest_transport"], "ble")
+        self.assertEqual(doc["transitions"][0][1], 1)
+        self.assertEqual(sum(map(sum, doc["transitions"])), 1)
+        self.assertEqual(sum(map(sum, doc["timing"]["same_key"])), 0)
+        self.assertEqual(sum(map(sum, doc["timing"]["hold"])), 4)
+        self.assertEqual(len(list((self.root / "captures").glob("ble-*.json"))), 2)
+        self.assertEqual(self.publish(), (summary, doc))
+
+    def test_late_release_does_not_split_new_endpoint(self):
+        self.rec.connect(2, "ble")
+        self.rec.input(1, 16, 0, 1)
+        self.rec.input(2, 17, 0, 10)
+        self.rec.input(1, 16, 1, 15)
+        self.rec.input(2, 17, 1, 30)
+        self.rec.flush()
+        summary, doc = self.publish()
+        self.assertEqual(summary, (2, 2, 2, 0))
+        self.assertEqual(doc["timing"]["hold"][1][1], 1)
+        self.assertEqual(doc["windows_usb"]["latest_transport"], "ble")
+
+    def test_export_and_upgrade_usb_only_database(self):
+        self.rec.input(1, 16, 0, 0)
+        self.rec.flush()
+        self.publish()
+        with sqlite3.connect(self.db) as db:
+            db.execute("ALTER TABLE windows_sessions RENAME TO newer")
+            db.execute("CREATE TABLE windows_sessions AS SELECT id, started_at, revision, stats FROM newer")
+            db.execute("DROP TABLE newer")
+        db.close()
+        out = self.root / "old.json"
+        recorder.export_dashboard(self.db, out)
+        old = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(old["windows_usb"]["by_transport"], {"usb": 1, "ble": 0})
+        self.rec.input(1, 17, 0, 10)
+        self.rec.connect(2, "ble")
+        self.rec.input(2, 16, 0, 20)
+        self.rec.flush()
+        self.assertEqual(self.publish()[1]["windows_usb"]["by_transport"], {"usb": 2, "ble": 1})
 
     def test_revisions_duplicates_and_stale_sync(self):
         self.rec.input(1, 16, 0, 10)

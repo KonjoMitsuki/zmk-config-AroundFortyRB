@@ -85,7 +85,13 @@ function validate(doc) {
       requireData(object(usb) && isTime(usb.saved) && counters(usb.releases, 2, max)
         && counters(usb.recent, n, 50) && sum(usb.recent) <= 50
         && ["count", "repeats", "unmapped", "orphan_releases", "timing_discards"]
-          .every((key) => count(usb[key], max)), "Windows USB 集計");
+          .every((key) => count(usb[key], max)), "Windows 集計");
+      if (Object.hasOwn(usb, "by_transport") || Object.hasOwn(usb, "latest_transport")) {
+        const totals = usb.by_transport;
+        requireData(object(totals) && count(totals.usb, max) && count(totals.ble, max)
+          && totals.usb + totals.ble === usb.count
+          && ["usb", "ble"].includes(usb.latest_transport), "接続別打鍵数");
+      }
       validateTiming(doc.timing, n, max);
     }
     return "history";
@@ -351,7 +357,7 @@ function renderLayers() {
     ? "色はこのレイヤー内の打鍵回数が基準です。— は記録なし、? は不明です。"
     : (history ? "長期履歴" : "直近の打鍵") + " · " + fmt(recordedTotal) + "件中 " + fmt(recorded)
       + "件にレイヤー情報があります。" + (history?.windows_usb
-        ? "Windows 分は通常の USB 出力から推定したレイヤーです。"
+        ? "Windows 分は受信したキー出力から推定したレイヤーです。"
         : "押下を受け付けた時点の割り当てを表示します。");
   details.textContent = layer + " · 記録された打鍵 " + (known.length ? fmt(sum(known)) + "回" : "なし");
   board.style.aspectRatio = map.canvas.width + " / " + map.canvas.height;
@@ -514,7 +520,8 @@ function renderRecent() {
     const rows = usb.recent.map((count, pos) => ({ pos, count })).filter((row) => row.count)
       .sort((a, b) => b.count - a.count);
     table("usb-recent", ["キー", "回数"], rows.map(({ pos, count }) => [keyName(pos, history), fmt(count)]));
-    $("usb-recent").prepend(element("p", "最新のUSB接続で集計した直近 " + fmt(sum(usb.recent))
+    const transport = usb.latest_transport === "ble" ? "Bluetooth LE" : "USB";
+    $("usb-recent").prepend(element("p", "最新の集計区間（" + transport + "）の直近 " + fmt(sum(usb.recent))
       + " 打鍵（最大50件） · " + new Date(usb.saved).toLocaleString("ja-JP") + " 保存 · 入力順は保存しません。", "hint"));
     if (!history.events.length) {
       $("events").replaceChildren();
@@ -547,7 +554,9 @@ function renderDiagnostics() {
     const usb = history.windows_usb;
     table("diagnostics", ["項目", "値"], [
       ...(usb ? [
-        ["Windows USB で位置を推定した押下", fmt(usb.count) + "件"],
+        ["Windows で位置を推定した押下", fmt(usb.count) + "件"],
+        ["USB 有線", fmt(usb.by_transport?.usb ?? usb.count) + "件"],
+        ["Bluetooth LE", fmt(usb.by_transport?.ble ?? 0) + "件"],
         ["解放（右側 / 左側）", usb.releases.map(fmt).join(" / ")],
         ["位置を特定できず除外した押下", fmt(usb.unmapped) + "件"],
         ["除外したリピート", fmt(usb.repeats) + "件"],
