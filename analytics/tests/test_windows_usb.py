@@ -95,9 +95,9 @@ class UsbReports(unittest.TestCase):
         self.assertEqual({i for i, k in enumerate(DEFAULT.keys) if k.left}, {i for i, coord in enumerate(positions) if coord.startswith("L")})
         self.assertEqual(set(BASE.values()), set(range(42)) - {40})
         self.assertEqual(DEFAULT.resolve(0x1a, False), (38, 0))
-        self.assertEqual(DEFAULT.resolve(0xe04b, False), (15, 4))
-        self.assertEqual(DEFAULT.resolve(0x0b, False), (40, 6))
-        self.assertEqual(DEFAULT.resolve(0x02, True), (28, 2))
+        self.assertEqual(DEFAULT.resolve(0xe04b, False), (15, 5))
+        self.assertEqual(DEFAULT.resolve(0x0b, False), (30, 7))
+        self.assertEqual(DEFAULT.resolve(0x02, True), (28, 3))
 
     def test_timing_and_pair_boundaries_wrap_and_repeat(self):
         stats = usb.Statistics()

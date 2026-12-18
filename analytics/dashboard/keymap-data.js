@@ -20,12 +20,13 @@
   "layer_names": [
     "Win-Base",
     "Mac-Base",
+    "Onishi-JIS",
     "Win-Fnc",
     "Mac-Fnc",
     "Win-Common",
     "Mac-Common",
     "Num_Scroll",
-    "Mac_Num_Scroll",
+    "Mac-Num",
     "V_Scroll",
     "CLIP_STUDIO",
     "Settings",
@@ -425,30 +426,18 @@
       "x": 120,
       "y": 58,
       "win": {
-        "behavior": "lt_typ",
+        "behavior": "kp",
         "tap": "D",
-        "hold": "L6:Num",
-        "category": "layer-tap",
-        "timing": {
-          "kind": "layer-tap",
-          "tapping_term_ms": 200,
-          "quick_tap_ms": 0,
-          "require_prior_idle_ms": 150,
-          "flavor": "tap-preferred"
-        }
+        "hold": null,
+        "category": "key",
+        "timing": null
       },
       "mac": {
-        "behavior": "lt_typ",
+        "behavior": "kp",
         "tap": "D",
-        "hold": "L7:Mac-Num",
-        "category": "layer-tap",
-        "timing": {
-          "kind": "layer-tap",
-          "tapping_term_ms": 200,
-          "quick_tap_ms": 0,
-          "require_prior_idle_ms": 150,
-          "flavor": "tap-preferred"
-        }
+        "hold": null,
+        "category": "key",
+        "timing": null
       }
     },
     {
@@ -642,7 +631,7 @@
       "win": {
         "behavior": "lt",
         "tap": "-",
-        "hold": "L8:V_Scroll",
+        "hold": "L9:V_Scroll",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -655,7 +644,7 @@
       "mac": {
         "behavior": "lt",
         "tap": "-",
-        "hold": "L8:V_Scroll",
+        "hold": "L9:V_Scroll",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -780,18 +769,30 @@
       "x": 180,
       "y": 116,
       "win": {
-        "behavior": "kp",
+        "behavior": "lt_typ",
         "tap": "V",
-        "hold": null,
-        "category": "key",
-        "timing": null
+        "hold": "L7:Num_Scroll",
+        "category": "layer-tap",
+        "timing": {
+          "kind": "layer-tap",
+          "tapping_term_ms": 200,
+          "quick_tap_ms": 0,
+          "require_prior_idle_ms": 150,
+          "flavor": "tap-preferred"
+        }
       },
       "mac": {
-        "behavior": "kp",
+        "behavior": "lt_typ",
         "tap": "V",
-        "hold": null,
-        "category": "key",
-        "timing": null
+        "hold": "L8:Mac-Num",
+        "category": "layer-tap",
+        "timing": {
+          "kind": "layer-tap",
+          "tapping_term_ms": 200,
+          "quick_tap_ms": 0,
+          "require_prior_idle_ms": 150,
+          "flavor": "tap-preferred"
+        }
       }
     },
     {
@@ -840,7 +841,7 @@
       "win": {
         "behavior": "lt_clip_toggle",
         "tap": "PrtSc",
-        "hold": "tog(CLIP)",
+        "hold": "tog(CLIP_STUDIO)",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -991,7 +992,7 @@
       "win": {
         "behavior": "lt",
         "tap": "/",
-        "hold": "L11:AML",
+        "hold": "L12:AML",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1004,7 +1005,7 @@
       "mac": {
         "behavior": "lt",
         "tap": "/",
-        "hold": "L11:AML",
+        "hold": "L12:AML",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1160,7 +1161,7 @@
       "win": {
         "behavior": "lt",
         "tap": "SPACE",
-        "hold": "L2:Win-Fnc",
+        "hold": "L3:Win-Fnc",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1173,7 +1174,7 @@
       "mac": {
         "behavior": "lt",
         "tap": "SPACE",
-        "hold": "L3:Mac-Fnc",
+        "hold": "L4:Mac-Fnc",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1201,7 +1202,7 @@
       "win": {
         "behavior": "lt",
         "tap": "LANG2",
-        "hold": "L4:Win-Common",
+        "hold": "L5:Win-Common",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1214,7 +1215,7 @@
       "mac": {
         "behavior": "lt",
         "tap": "LANG2",
-        "hold": "L5:Mac-Common",
+        "hold": "L6:Mac-Common",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1242,7 +1243,7 @@
       "win": {
         "behavior": "lt_num",
         "tap": "Enter",
-        "hold": "L6:Num",
+        "hold": "L7:Num_Scroll",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1255,7 +1256,7 @@
       "mac": {
         "behavior": "lt_num",
         "tap": "Enter",
-        "hold": "L7:Mac-Num",
+        "hold": "L8:Mac-Num",
         "category": "layer-tap",
         "timing": {
           "kind": "layer-tap",
@@ -1281,15 +1282,21 @@
       "x": 420,
       "y": 116,
       "win": {
-        "behavior": "kp",
+        "behavior": "layout_toggle",
         "tap": "@",
-        "hold": null,
-        "category": "key",
-        "timing": null
+        "hold": "tog(Onishi-JIS)",
+        "category": "layer-tap",
+        "timing": {
+          "kind": "layer-tap",
+          "tapping_term_ms": 300,
+          "quick_tap_ms": 0,
+          "require_prior_idle_ms": null,
+          "flavor": "tap-preferred"
+        }
       },
       "mac": {
         "behavior": "kp",
-        "tap": "[",
+        "tap": "@",
         "hold": null,
         "category": "key",
         "timing": null
@@ -1355,7 +1362,7 @@
       "mac": {
         "behavior": "mac_settings_hold_tap",
         "tap": "AML切替",
-        "hold": "Mac-Set",
+        "hold": "Mac-Settings",
         "category": "settings-ht",
         "timing": {
           "kind": "layer-tap",

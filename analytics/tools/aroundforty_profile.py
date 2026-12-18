@@ -47,7 +47,8 @@ KEYS = (
 )
 
 # Set 1 make codes (0xe000 denotes E0). Indices follow binding_order, including
-# the two central keys. Layer numbers are those of the dashboard on this branch.
+# the two central keys. Layer numbers follow the current keymap, where
+# Onishi-JIS was inserted at layer 2.
 BASE = {
     **{code: i for i, code in enumerate(range(0x10, 0x1a))},
     **{code: i for i, code in enumerate(range(0x1e, 0x27), 10)},
@@ -59,29 +60,32 @@ BASE = {
 FUNCTION = {0x0d: 7, 0x7d: 9, 0x1b: 26, 0x2b: 27}
 COMMON = {0x29: 2, 0xe047: 9, 0xe04b: 15, 0xe050: 16, 0xe048: 17,
           0xe04d: 18, 0xe049: 19, 0xe051: 30, 0xe04f: 41}
-NUM = {**dict(zip(range(0x02, 0x0c), (27, 28, 29, 16, 17, 18, 6, 7, 8, 40))),
+NUM = {**dict(zip(range(0x02, 0x0c), (27, 28, 29, 16, 17, 18, 6, 7, 8, 30))),
        **dict(zip(range(0x3b, 0x45), (0, 1, 2, 3, 4, 10, 20, 32, 33, 34))),
        0x57: 35, 0x58: 36, 0x27: 19, 0x28: 14}
 # Shift may be a physical modifier or part of a JIS symbol emitted by ZMK.
-SHIFTED = {0x33: (5, 2), 0x34: (6, 2), 0x35: (29, 2),
-           0x02: (28, 2), 0x03: (19, 2), 0x04: (None, None), 0x05: (40, 2),
-           0x06: (8, 2), 0x07: (None, None), 0x08: (30, 2), 0x09: (15, 2),
-           0x0a: (16, 2), 0x27: (5, 6), 0x0c: (15, 6), 0x28: (26, 6),
-           0x1a: (22, 6), 0x0d: (23, 6), 0x7d: (24, 6), 0x1b: (12, 6), 0x2b: (13, 6)}
+SHIFTED = {0x33: (5, 3), 0x34: (6, 3), 0x35: (29, 3),
+           0x02: (28, 3), 0x03: (19, 3), 0x04: (None, None), 0x05: (40, 3),
+           0x06: (8, 3), 0x07: (None, None), 0x08: (30, 3), 0x09: (15, 3),
+           0x0a: (16, 3), 0x27: (5, 7), 0x0c: (15, 7), 0x28: (26, 7),
+           0x1a: (22, 7), 0x0d: (23, 7), 0x7d: (24, 7), 0x1b: (12, 7), 0x2b: (13, 7)}
 
 BINDINGS = {code: (pos, 0) for code, pos in BASE.items()}
-for layer, mapping in ((2, FUNCTION), (4, COMMON), (6, NUM)):
+for layer, mapping in ((3, FUNCTION), (5, COMMON), (7, NUM)):
     for code, pos in mapping.items():
         BINDINGS.setdefault(code, (pos, layer))
 
 DEFAULT = Profile(
     layout_id="aroundforty-rb:matrix-v1", title="AroundForty RB", product="AroundFortyRB",
     vid="1D50", pid="615E", keys=KEYS,
-    layers={0: "Win-Base", 2: "Win-Fnc", 4: "Win-Common", 6: "Num"},
+    layers={0: "Win-Base", 3: "Win-Fnc", 5: "Win-Common", 7: "Num_Scroll"},
     bindings=BINDINGS, shifted=SHIFTED, pair=(0, 1),
+    # Layer IDs recorded before the Onishi-JIS layer was inserted. They now
+    # overlap current IDs, so these names are a guide for old captures only.
     legacy_layers={
-        1: "Mac-Base", 3: "Mac-Fnc", 5: "Mac-Common", 7: "Mac-Num",
-        8: "V_Scroll", 9: "CLIP_STUDIO", 10: "Settings", 11: "AML",
-        12: "AML-On", 13: "Mac-Settings",
+        1: "Mac-Base", 2: "Win-Fnc", 3: "Mac-Fnc", 4: "Win-Common",
+        5: "Mac-Common", 6: "Num", 7: "Mac-Num", 8: "V_Scroll",
+        9: "CLIP_STUDIO", 10: "Settings", 11: "AML", 12: "AML-On",
+        13: "Mac-Settings",
     },
 )

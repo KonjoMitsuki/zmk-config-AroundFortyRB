@@ -17,22 +17,17 @@ import zmk_keymap_physical as zkp  # noqa: E402
 COL_X = [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720]
 ROW_Y = [0, 58, 116, 174]
 
-LAYER_NAMES = {
-    "0": "Win-Base",
-    "1": "Mac-Base",
-    "2": "Win-Fnc",
-    "3": "Mac-Fnc",
-    "4": "Win-Common",
-    "5": "Mac-Common",
-    "6": "Num",
-    "7": "Mac-Num",
-    "8": "V_Scroll",
-    "9": "CLIP",
-    "10": "Settings",
-    "11": "AML",
-    "12": "AML-On",
-    "13": "Mac-Set",
-}
+
+def parse_layer_names(layers_raw: dict[str, str], keymap_text: str) -> dict[str, str]:
+    """Map layer index to its display-name, falling back to the node name."""
+    names: dict[str, str] = {}
+    for index, name in enumerate(layers_raw):
+        block = re.search(rf"(?:^|\n)\s*{re.escape(name)}\s*\{{([\s\S]*?)\n\s*\}};",
+                          keymap_text)
+        display = re.search(r'display-name\s*=\s*"([^"]+)"', block.group(1)) if block else None
+        names[str(index)] = display.group(1) if display else name
+    return names
+
 
 
 def resolve_defines(text: str) -> dict[str, str]:
@@ -134,9 +129,12 @@ def parse_combos(text: str, binding_order: list[str]) -> list[dict[str, object]]
     return combos
 
 
-def short_key_label(token: str, defines: dict[str, str], symbol_map: dict[str, str]) -> str:
+def short_key_label(token: str, defines: dict[str, str], symbol_map: dict[str, str],
+                    shift_map: dict[str, str]) -> str:
     if token in defines:
         return defines[token]
+    if token in shift_map:
+        return shift_map[token]
     if token in symbol_map:
         return symbol_map[token]
     short = {
@@ -168,7 +166,9 @@ def describe_binding(
     constants: dict[str, str],
     defines: dict[str, str],
     symbol_map: dict[str, str],
+    shift_map: dict[str, str],
     ht_defs: dict[str, dict[str, object]],
+    layer_names: dict[str, str],
 ) -> dict[str, object]:
     resolved_args = [constants.get(a, a) for a in args]
     info: dict[str, object] = {
@@ -179,23 +179,23 @@ def describe_binding(
         "timing": None,
     }
     if behavior == "kp" and resolved_args:
-        info["tap"] = short_key_label(resolved_args[0], defines, symbol_map)
+        info["tap"] = short_key_label(resolved_args[0], defines, symbol_map, shift_map)
     elif behavior in ("mt", "mt_a_ctrl", "mt_z_shift") and len(resolved_args) >= 2:
-        info["hold"] = short_key_label(resolved_args[0], defines, symbol_map)
-        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map)
+        info["hold"] = short_key_label(resolved_args[0], defines, symbol_map, shift_map)
+        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map, shift_map)
         info["category"] = "mod-tap"
         info["timing"] = ht_defs.get(behavior, ht_defs["mt"])
     elif behavior in ("lt", "lt_num", "lt_typ") and len(resolved_args) >= 2:
         layer_id = resolved_args[0]
-        layer_label = LAYER_NAMES.get(layer_id, f"L{layer_id}")
+        layer_label = layer_names.get(layer_id, f"L{layer_id}")
         info["hold"] = f"L{layer_id}:{layer_label}"
-        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map)
+        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map, shift_map)
         info["category"] = "layer-tap"
         info["timing"] = ht_defs.get(behavior, ht_defs["lt"])
-    elif behavior == "lt_clip_toggle" and len(resolved_args) >= 2:
+    elif behavior in ("lt_clip_toggle", "layout_toggle") and len(resolved_args) >= 2:
         layer_id = resolved_args[0]
-        info["hold"] = f"tog({LAYER_NAMES.get(layer_id, layer_id)})"
-        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map)
+        info["hold"] = f"tog({layer_names.get(layer_id, layer_id)})"
+        info["tap"] = short_key_label(resolved_args[1], defines, symbol_map, shift_map)
         info["category"] = "layer-tap"
         info["timing"] = ht_defs.get(behavior)
     elif behavior in ("settings_hold_tap", "mac_settings_hold_tap") and len(resolved_args) >= 1:
@@ -204,7 +204,7 @@ def describe_binding(
         td_term = ht_defs.get(td_name, {}).get("tapping_term_ms", 300)
         base_timing = dict(ht_defs.get(behavior, ht_defs["lt"]))
         base_timing["tap_dance_term_ms"] = td_term
-        info["hold"] = LAYER_NAMES.get(layer_id, f"L{layer_id}")
+        info["hold"] = layer_names.get(layer_id, f"L{layer_id}")
         info["tap"] = "AML切替"
         info["category"] = "settings-ht"
         info["timing"] = base_timing
@@ -220,6 +220,8 @@ def build_keymap_data(mapping_path: Path, keymap_path: Path) -> dict[str, object
 
     defines = {**zkp.parse_defines(keymap_text), **mapping.get("macro_overrides", {})}
     symbol_map = {**zkp.DEFAULT_SYMBOL_MAP, **mapping.get("symbol_map", {})}
+    shift_map = {**zkp.DEFAULT_SHIFT_MAP, **mapping.get("shift_map", {})}
+    mac_shift_map = {**shift_map, **mapping.get("os_shift_maps", {}).get("Mac", {})}
     constants = resolve_defines(keymap_text)
     ht_defs = parse_hold_tap_behaviors(keymap_text)
 
@@ -230,6 +232,7 @@ def build_keymap_data(mapping_path: Path, keymap_path: Path) -> dict[str, object
 
     keymap_block = zkp.extract_block(keymap_text, "keymap")
     layers_raw = dict(zkp.parse_layers(keymap_block))
+    layer_names = parse_layer_names(layers_raw, keymap_text)
 
     def parse_flat_layer(layer_name: str) -> list[tuple[str, list[str]]]:
         body = layers_raw.get(layer_name, "")
@@ -272,8 +275,10 @@ def build_keymap_data(mapping_path: Path, keymap_path: Path) -> dict[str, object
 
         win_beh, win_args = win_items[pos] if pos < len(win_items) else ("none", [])
         mac_beh, mac_args = mac_items[pos] if pos < len(mac_items) else ("none", [])
-        win_desc = describe_binding(win_beh, win_args, constants, defines, symbol_map, ht_defs)
-        mac_desc = describe_binding(mac_beh, mac_args, constants, defines, symbol_map, ht_defs)
+        win_desc = describe_binding(win_beh, win_args, constants, defines, symbol_map,
+                                    shift_map, ht_defs, layer_names)
+        mac_desc = describe_binding(mac_beh, mac_args, constants, defines, symbol_map,
+                                    mac_shift_map, ht_defs, layer_names)
 
         keys.append({
             "position": pos,
@@ -298,7 +303,7 @@ def build_keymap_data(mapping_path: Path, keymap_path: Path) -> dict[str, object
         "position_count": len(keys),
         "canvas": {"width": 780, "height": 232, "key_width": 54, "key_height": 52},
         "fingers_order": ["小", "薬", "中", "人", "親"],
-        "layer_names": list(layers_raw),
+        "layer_names": [layer_names[str(i)] for i in range(len(layers_raw))],
         "combos": parse_combos(keymap_text, binding_order),
         "keys": keys,
     }

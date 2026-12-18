@@ -84,7 +84,7 @@ def exercise(app, window_class, output):
         win.views.metric.setCurrentIndex(1)
         win.navigate(0)
         win.views.layer.setCurrentRow(2)
-        assert win.views.board.values == data["layers"][2]
+        assert win.views.board.values == data["layers"][list(DEFAULT.layers)[1]]
         win.views.side.group.button(1).click()
         assert all(not n for k, n in zip(DEFAULT.keys, win.views.board.values) if not k.left)
         win.period.group.button(1).click()
