@@ -426,18 +426,30 @@
       "x": 120,
       "y": 58,
       "win": {
-        "behavior": "kp",
+        "behavior": "lt_typ",
         "tap": "D",
-        "hold": null,
-        "category": "key",
-        "timing": null
+        "hold": "L7:Num_Scroll",
+        "category": "layer-tap",
+        "timing": {
+          "kind": "layer-tap",
+          "tapping_term_ms": 200,
+          "quick_tap_ms": 0,
+          "require_prior_idle_ms": 150,
+          "flavor": "tap-preferred"
+        }
       },
       "mac": {
-        "behavior": "kp",
+        "behavior": "lt_typ",
         "tap": "D",
-        "hold": null,
-        "category": "key",
-        "timing": null
+        "hold": "L8:Mac-Num",
+        "category": "layer-tap",
+        "timing": {
+          "kind": "layer-tap",
+          "tapping_term_ms": 200,
+          "quick_tap_ms": 0,
+          "require_prior_idle_ms": 150,
+          "flavor": "tap-preferred"
+        }
       }
     },
     {
@@ -769,30 +781,18 @@
       "x": 180,
       "y": 116,
       "win": {
-        "behavior": "lt_typ",
+        "behavior": "kp",
         "tap": "V",
-        "hold": "L7:Num_Scroll",
-        "category": "layer-tap",
-        "timing": {
-          "kind": "layer-tap",
-          "tapping_term_ms": 200,
-          "quick_tap_ms": 0,
-          "require_prior_idle_ms": 150,
-          "flavor": "tap-preferred"
-        }
+        "hold": null,
+        "category": "key",
+        "timing": null
       },
       "mac": {
-        "behavior": "lt_typ",
+        "behavior": "kp",
         "tap": "V",
-        "hold": "L8:Mac-Num",
-        "category": "layer-tap",
-        "timing": {
-          "kind": "layer-tap",
-          "tapping_term_ms": 200,
-          "quick_tap_ms": 0,
-          "require_prior_idle_ms": 150,
-          "flavor": "tap-preferred"
-        }
+        "hold": null,
+        "category": "key",
+        "timing": null
       }
     },
     {
