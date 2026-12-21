@@ -1,5 +1,7 @@
 # Analytics版の無線切断調査
 
+> 旧ファームの調査記録です。本文で参照する旧ソースやテストは[廃止前のコミット](https://github.com/KonjoMitsuki/zmk-config-AroundFortyRB/tree/f908866) にあります。
+
 ## 報告された症状
 
 2026-11-14: Analytics版で、入力中にも左右とも入力できなくなる。
@@ -72,21 +74,19 @@ ZMKと依存モジュールは既存manifestと同じ版で、リポジトリの
 - 解決済み依存: `build/local-zephyr/manifest-frozen.yml`
 - Python依存: `build/local-zephyr/python-requirements.txt`
 
-再ビルドはリポジトリルートで実行する。
+現在のローカルビルドは通常版の左右のみを対象とする。引数を省略すると右側をビルドする。
 
 ```sh
-bash tools/build_local_firmware.sh analytics
 bash tools/build_local_firmware.sh left
 bash tools/build_local_firmware.sh right
 ```
 
-各UF2は `build/firmware/aroundforty-r-analytics/zephyr/zmk.uf2`、
-`build/firmware/aroundforty-l/zephyr/zmk.uf2`、
+各UF2は `build/firmware/aroundforty-l/zephyr/zmk.uf2`、
 `build/firmware/aroundforty-r/zephyr/zmk.uf2` に生成される。
 ビルドログは `build/local-zephyr/*build.log`。
 書込み用のファイルと検証記録を `build/firmware/wireless-fix-20261115/` にまとめた。
 
-## 書き換え後に確認すること
+## 当時の Analytics 版の書き換え後の確認手順
 
 1. `build/firmware/wireless-fix-20261115/AroundForty-RB_R-analytics-timing-fix.uf2`
    を右側へ書き込む。この修正の反映は右側だけでよい。
