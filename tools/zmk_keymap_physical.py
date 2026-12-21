@@ -63,6 +63,7 @@ ARG_COUNTS = {
     "sys_reset": 0,
     "studio_unlock": 0,
     "bootloader": 0,
+    "dfu_hold": 2,
     "settings_hold_tap": 2,
     "mac_settings_hold_tap": 2,
     "layout_toggle": 2,
@@ -230,6 +231,8 @@ def format_binding(
         return f"**{layer}**,{tap}"
     if beh_type == "settings":
         return f"**`{args[0]}`**,AML切替"
+    if beh == "dfu_hold":
+        return "**BLE DFU（2秒）**,無効"
 
     if beh == "mt":
         hold = render_key(args[0], macro_comments, macro_overrides, symbol_map, shift_map)
@@ -363,6 +366,7 @@ def main() -> int:
         "太字は長押し、カンマの後はタップの動作です。数字はレイヤー番号、`trans` は下位レイヤーの動作を使います。",
         "Win-BaseではR3C0の `@` を長押しするとOnishi-JISに切り替わり、もう一度長押しするとWin-Baseに戻ります。Onishi-JISの透過キーはWin-Baseの動作を引き継ぎます。\n",
         "Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、長押しでSettingsです。AML OFFでもクリスタと入力配列は維持します。\n",
+        "SettingsまたはMac-SettingsでL2C1（左）かR2C1（右）を2秒長押しすると、押した側が[BLE DFUモード](docs/ble-dfu.md)で再起動します。\n",
         "左LEDはクリスタONで紫です。右LEDは大西配列中に黄色、通常配列ではAML自動ONの待機中に緑、マウスレイヤー動作中に水色です。詳細は[左右の状態LED](docs/status-led.md)を参照してください。\n",
         "### 物理座標\n",
         "`L` / `R` は左手 / 右手、続く数字は上から数えた段です。3・4段目の中央寄りの親指キーは `C0`、隣の縦列は `C1` です。1・2段目は `C1` から始まります。空白は数えず、4段目右側の欠けた縦列 `C2`・`C3` は飛ばします。\n",

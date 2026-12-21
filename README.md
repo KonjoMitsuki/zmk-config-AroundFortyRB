@@ -2,6 +2,8 @@
 
 Around Forty RBのファームウェアです。
 
+[Bluetoothでのファームウェア更新（BLE DFU）](docs/ble-dfu.md) に初回のUSB導入手順と左右の操作をまとめています。
+
 ---
 
 ## mainブランチで実装済み

@@ -208,6 +208,24 @@
             bindings = <&tog>, <&kp>;
         };
 
+        // Adafruit DFU_MAGIC_OTA_RESET. ZMK forwards reset to the key's
+        // source half over the split link, which allows an 8-byte name.
+        ble_dfu: bledfu {
+            compatible = "zmk,behavior-reset";
+            #binding-cells = <0>;
+            display-name = "BLE DFU";
+            type = <0xA8>;
+        };
+
+        dfu_hold: dfu_hold {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            display-name = "BLE DFU (hold 2s)";
+            tapping-term-ms = <2000>;
+            flavor = "tap-preferred";
+            bindings = <&ble_dfu>, <&none>;
+        };
+
         settings_hold_tap: settings_hold_tap {
             compatible = "zmk,behavior-hold-tap";
             label = "SETTINGS_HOLD_TAP";
@@ -357,7 +375,7 @@
             display-name = "Settings";
             bindings = <
                 &tog L_AML_ON /* AML ON */ &aml_toggle_td &tog L_CLIP_STUDIO &trans              &trans                 &bt BT_SEL 0            &bt BT_SEL 1      &bt BT_SEL 2      &bt BT_SEL 3      &bt BT_SEL 4
-                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans
+                &trans                   &trans         &trans         &trans                 &dfu_hold 0 0          &dfu_hold 0 0           &trans            &trans            &trans            &trans
                 &trans                   &trans         &trans         &trans                 &trans                 &to 0 /* win JIS*/      &trans            &trans            &trans            &trans        &bt BT_CLR
                 &trans                   &trans         &trans         &trans                 &trans                 &to 1 /* mac US*/       &sys_reset        &studio_unlock    &bootloader       &trans        &bt BT_CLR_ALL
             >;
@@ -387,7 +405,7 @@
             display-name = "Mac-Settings";
             bindings = <
                 &tog L_AML_ON /* AML ON */ &mac_aml_toggle_td &tog L_CLIP_STUDIO &trans           &trans                 &bt BT_SEL 0            &bt BT_SEL 1      &bt BT_SEL 2      &bt BT_SEL 3      &bt BT_SEL 4
-                &trans                   &trans         &trans         &trans                 &trans                 &trans                  &trans            &trans            &trans            &trans
+                &trans                   &trans         &trans         &trans                 &dfu_hold 0 0          &dfu_hold 0 0           &trans            &trans            &trans            &trans
                 &trans                   &trans         &trans         &trans                 &trans                 &to 0 /* win JIS */     &trans            &trans            &trans            &trans        &bt BT_CLR
                 &trans                   &trans         &trans         &trans                 &trans                 &to 1 /* mac US */      &sys_reset        &studio_unlock    &bootloader       &trans        &bt BT_CLR_ALL
             >;

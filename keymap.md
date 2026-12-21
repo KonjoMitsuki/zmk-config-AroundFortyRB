@@ -7,6 +7,8 @@ Win-BaseではR3C0の `@` を長押しするとOnishi-JISに切り替わり、�
 
 Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、長押しでSettingsです。AML OFFでもクリスタと入力配列は維持します。
 
+SettingsまたはMac-SettingsでL2C1（左）かR2C1（右）を2秒長押しすると、押した側が[BLE DFUモード](docs/ble-dfu.md)で再起動します。
+
 左LEDはクリスタONで紫です。右LEDは大西配列中に黄色、通常配列ではAML自動ONの待機中に緑、マウスレイヤー動作中に水色です。詳細は[左右の状態LED](docs/status-led.md)を参照してください。
 
 ### 物理座標
@@ -124,7 +126,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | tog(`13`) | aml_toggle_td | tog(`10`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
-| trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | trans | trans |
+| trans | trans | trans | trans | **BLE DFU（2秒）**,無効 |  | 中心 |  | **BLE DFU（2秒）**,無効 | trans | trans | trans | trans |
 | trans | trans | trans | trans | trans | to(`0`) | 中心 | studio_unlock | trans | trans | trans | trans | bt(BT_CLR) |
 | trans | trans | trans | trans | trans | to(`1`) | 中心 | bootloader | sys_reset |  |  | trans | bt(BT_CLR_ALL) |
 
@@ -151,7 +153,7 @@ Settingsキーは1回タップでAML自動OFF、2回タップで自動ON/OFF、�
 | 小 | 薬 | 中 | 人 | 人 | 親 | 中心 | 親 | 人 | 人 | 中 | 薬 | 小 |
 | --- | --- | --- | --- | --- | --- | :--: | --- | --- | --- | --- | --- | --- |
 | tog(`13`) | mac_aml_toggle_td | tog(`10`) | trans | trans |  | 中心 |  | bt(BT_SEL 0) | bt(BT_SEL 1) | bt(BT_SEL 2) | bt(BT_SEL 3) | bt(BT_SEL 4) |
-| trans | trans | trans | trans | trans |  | 中心 |  | trans | trans | trans | trans | trans |
+| trans | trans | trans | trans | **BLE DFU（2秒）**,無効 |  | 中心 |  | **BLE DFU（2秒）**,無効 | trans | trans | trans | trans |
 | trans | trans | trans | trans | trans | to(`0`) | 中心 | studio_unlock | trans | trans | trans | trans | bt(BT_CLR) |
 | trans | trans | trans | trans | trans | to(`1`) | 中心 | bootloader | sys_reset |  |  | trans | bt(BT_CLR_ALL) |
 
