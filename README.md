@@ -3,6 +3,7 @@
 Around Forty RBのファームウェアです。
 
 [Bluetoothでのファームウェア更新（BLE DFU）](docs/ble-dfu.md) に初回のUSB導入手順と左右の操作をまとめています。
+導入後は WSL から `git push && ./dfu both` でビルドを待って左右を順に更新できます。ZIP の取得と確認だけなら `./dfu` を使います。
 
 ---
 

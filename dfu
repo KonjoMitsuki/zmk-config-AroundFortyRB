@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# WSL handles Git. Windows provides authenticated GitHub CLI and Bluetooth.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+sha=$(git rev-parse --verify HEAD)
+branch=$(git branch --show-current)
+if [[ -z "$branch" ]]; then
+    echo "更新するブランチをチェックアウトしてください。" >&2
+    exit 1
+fi
+if ! git diff --quiet HEAD --; then
+    echo "未コミットの変更は含まれません。プッシュ済みの HEAD を使います。" >&2
+fi
+exec py.exe -3 -I -u -X utf8 "$(wslpath -w "$PWD/tools/ble_dfu.py")" \
+    "$sha" "$branch" "$@"
