@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AroundForty RB｜Bluetooth ファームウェア更新ガイド</title>
+<style>
+:root {
+  --ink:#17282b; --sub:#506567; --paper:#f6f7f3; --line:#d7dfda;
+  --green:#006d56; --mint:#68e1ba; --orange:#ffb46e;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.85 "Segoe UI","Hiragino Sans","Yu Gothic UI","Noto Sans CJK JP",sans-serif}
+main,.bar,footer{width:min(1120px,92%);margin:auto}
+a{color:var(--green);text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+button,summary{cursor:pointer;color:inherit;font:inherit;font-weight:650}
+button{background:transparent;border:0}
+:focus-visible{outline:3px solid #2486cf;outline-offset:3px}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar,.brand,nav,.heading,.legend,.switch,.file,.chord,.step-title{display:flex;align-items:center}
+.bar,.heading,.file{justify-content:space-between;gap:16px}
+.bar{min-height:74px}
+.brand{gap:12px;letter-spacing:-.65px;font:750 21px "Segoe UI",sans-serif;white-space:nowrap}
+.logo{display:grid;grid-template-columns:repeat(2,14px);gap:3px;transform:rotate(-8deg)}
+.logo i{height:12px;border-radius:3px;background:var(--ink);box-shadow:0 2px #8fa09a}
+.logo i:last-child{background:#13ae85}
+nav{gap:26px;font-size:14px;font-weight:600}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover{color:var(--green);text-decoration:underline}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(28px,3.6vw,46px);font-weight:780;line-height:1.35;letter-spacing:-.04em}
+h2{font-size:clamp(22px,2.5vw,30px);line-height:1.45;letter-spacing:-.025em}
+h3{font-size:18px;line-height:1.6}
+.intro{padding:44px 0 26px}
+.intro p,section>p{color:var(--sub);margin-top:9px}
+.intro p{font-size:16px}
+.tutorial{background:#e2f4ec;border-radius:12px;margin-bottom:20px;padding:14px 18px}
+.tutorial summary{color:#015844;font-size:16px}
+.tutorial summary small{font-size:13px;font-weight:500;margin-left:10px}
+.tutorial video{display:block;width:100%;max-width:960px;aspect-ratio:16/9;background:var(--ink);margin:16px auto;border-radius:10px}
+.chapters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chapters button{background:white;border:1px solid #b4d9cb;border-radius:7px;font-size:14px;padding:6px 12px}
+.chapters button:hover{border-color:var(--green);color:var(--green)}
+.tutorial p{text-align:center;color:var(--sub);font-size:13px;margin-top:12px}
+@media print{.tutorial{display:none}}
+.board{background:white;border:1px solid var(--line);display:grid;grid-template-columns:1.87fr 1fr;border-radius:20px;overflow:hidden;box-shadow:0 7px 22px #1d392b08}
+.diagram{background-color:#1a292d;background-image:radial-gradient(#ffffff13 1px,transparent 1px);background-size:16px 16px;color:#eef6ef;padding:28px 5%;display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.diagram figcaption{font-weight:650;letter-spacing:.03em}
+.diagram small{font-weight:400;color:#c4d3d5;margin-left:8px}
+.keyboard{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:.52em;font:600 min(1.35vw,16px)/1 var(--mono);margin-bottom:.5em}
+.key{display:grid;place-items:center;background:linear-gradient(#fffefa,#e1e5df);box-shadow:0 .22em #a5afa9,0 .35em .16em #0b161a;border-radius:.42em;aspect-ratio:1;color:#243434}
+.key small{color:inherit;font:bold .66em/1.1 sans-serif;margin:0}
+.key[data-key="set"]{background:var(--orange);box-shadow:0 .22em #cb7839,0 0 1.1em #ffaf5938}
+body[data-side="L"] [data-key="G"],body[data-side="R"] [data-key="H"]{background:var(--mint);box-shadow:0 .22em #29a782,0 0 1.2em #52d9b945}
+.legend{gap:20px;flex-wrap:wrap;font-size:13px;font-weight:500}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:var(--orange)}
+.legend span+span:before{background:var(--mint)}
+.controls{padding:28px;align-self:center}
+.controls h2{font-size:17px}
+.switch{padding:4px;border-radius:11px;background:#eaf0ec;gap:4px}
+.switch button{border-radius:8px;min-height:38px;flex:1;padding:5px 17px;font-size:14px;white-space:nowrap}
+.switch [aria-pressed="true"]{background:var(--ink);color:white;box-shadow:0 2px 4px #112b2b23}
+.controls .switch{margin:14px 0 22px}
+.chord{gap:11px;font-size:18px}
+kbd{font:bold 17px var(--mono);background:var(--orange);padding:10px 13px;border-radius:8px;box-shadow:0 3px #d88744}
+kbd+span+kbd{background:var(--mint);box-shadow:0 3px #339e83;min-width:42px;text-align:center}
+.controls p{margin-top:16px;font-size:14px}
+.file{margin-top:18px;padding-top:15px;border-top:1px solid var(--line);font:600 14px var(--mono);overflow-wrap:anywhere;color:var(--green)}
+.copy{color:var(--green);font:600 13px "Segoe UI",sans-serif;border:1px solid #bad6cb;background:#f6fffa;padding:6px 9px;border-radius:6px;white-space:nowrap}
+.copy:hover{background:#d4f6e8}
+.note{font-size:14px;padding:13px 16px;border-left:3px solid #d38c43;background:#fff5e6;border-radius:0 8px 8px 0;margin-top:20px}
+section{margin-top:52px}
+.heading{flex-wrap:wrap}
+.flow,.steps,.card,.questions{border:1px solid var(--line);border-radius:16px;background:white;margin-top:20px}
+.flow{padding:24px}
+.route{display:grid;grid-template-columns:1fr .55fr 1fr .55fr 1fr;align-items:center}
+.node{text-align:center;border-radius:10px;padding:17px 8px;background:#edf1ed;line-height:1.6}
+.node strong{font-size:16px;display:block}
+.node>span{font-size:13px;color:var(--sub)}
+.node.target{background:#d9f6eb;color:#005543}
+.arrow{text-align:center;font:600 12px/1.6 var(--mono);color:var(--green);margin:0 12px}
+.arrow:after{display:block;content:"";height:9px;background:currentColor;clip-path:polygon(0 41%,92% 41%,92% 0,100% 50%,92% 100%,92% 59%,0 59%)}
+.flow figcaption{color:var(--sub);font-size:14px;margin-top:16px}
+.flow h3{margin-bottom:14px;font-size:16px}
+.flow h3:not(:first-child){margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+.route.command .node{background:#f4f5f1}
+.route.command .node:first-child{background:#fff0de}
+.route.command .arrow{color:#996027}
+.steps{list-style:none;counter-reset:step;padding:0 26px}
+.steps li{position:relative;padding:22px 0 22px 48px;counter-increment:step}
+.steps li+li,details+details{border-top:1px solid var(--line)}
+.steps li:before{content:counter(step);position:absolute;left:0;top:22px;border:1px solid #b1d6c9;border-radius:50%;font:600 15px/29px var(--mono);width:29px;text-align:center;background:#ecf9f2;color:var(--green)}
+.steps p,.questions p,.card p{color:var(--sub);margin-top:6px}
+code{font: .93em/1.6 var(--mono);overflow-wrap:anywhere;background:#edf2ef;color:#25453d;padding:.12em .3em;border-radius:4px}
+.path{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#edf2ef;margin:10px 0;padding:10px;border-radius:9px}
+.path code{user-select:all}
+strong{font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px;line-height:1.65}
+th,td{text-align:left;vertical-align:top;padding:11px;border:1px solid var(--line);overflow-wrap:anywhere}
+th{background:#eef3f0;font-weight:600}
+td:first-child{white-space:nowrap}
+td code{background:none;padding:0}
+.active td{background:#e7f8f0}
+.card{padding:20px 26px}
+.questions{padding:0 24px}
+details{padding:16px 0}
+summary{line-height:1.65}
+summary::marker{color:var(--green)}
+footer{display:flex;gap:10px 20px;flex-wrap:wrap;margin:44px auto 30px;border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--sub)}
+footer a:last-child{margin-left:auto}
+#copy-status{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:8px;font-size:14px;max-width:95%;width:max-content}
+#copy-status:not(:empty){padding:8px 16px}
+@media(max-width:950px){
+ .board{grid-template-columns:1fr}
+ .keyboard{font-size:2vw}
+ .controls{padding:22px}
+ .controls .switch{margin:0 0 0 auto;width:52%}
+ .controls h2{float:left;line-height:44px}
+ .chord{margin-top:20px}
+ .bar{flex-direction:column;align-items:flex-start;padding:18px 0;gap:12px}
+ nav{gap:10px 23px;flex-wrap:wrap}
+}
+@media(max-width:620px){
+ body{font-size:14px}
+ .intro{padding:26px 0 18px}
+ .intro p{font-size:14px}
+ .diagram{padding:18px 3.5%;gap:22px}
+ .legend{font-size:12px;gap:6px 12px}
+ .keyboard{font-size:2.6vw;gap:.39em}
+ .key small{font-size:.68em}
+ .diagram small{font-size:11px}
+ .keyboard .key small{font-size:.68em}
+ .controls{padding:16px}
+ .switch button{padding:4px 10px}
+ .route{display:flex;flex-direction:column}
+ .node{width:100%;padding:10px}
+ .arrow{display:flex;align-items:center;gap:6px;margin:5px auto}
+ .arrow:after{content:"↓";font-size:16px;clip-path:none;background:none;height:auto}
+ .flow,.card{padding:16px}
+ .steps,.questions{padding:0 15px}
+ .steps li{padding:16px 0}
+ .steps li:before{top:16px;width:25px;line-height:25px}
+ .steps li h3{padding-left:36px;margin-bottom:10px;font-size:16px}
+ section{margin-top:36px}
+ .heading .switch{width:100%}
+ nav{gap:8px 15px;font-size:13px}
+ th,td{padding:7px;font-size:12px}
+ table{table-layout:fixed}
+ th:first-child{width:42px}
+ th:nth-child(2){width:46%}
+ .path{align-items:flex-start;flex-direction:column}
+}
+@media print{
+ body{background:white;font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ main,.bar,footer{width:100%}
+ nav,.switch,.copy,#copy-status,footer a:last-child{display:none}
+ [data-for][hidden],details>p{display:block!important}
+ details::details-content{content-visibility:visible}
+ .intro{padding:12px 0}
+ section{margin-top:22px}
+ .board,.flow,.steps li,details,.card,table{break-inside:avoid}
+ .diagram{gap:16px}
+ .controls{padding:14px}
+ .controls h2{float:none;line-height:1.5}
+ .keyboard{font-size:1.85vw}
+ h2,h3{break-after:avoid}
+}
+</style>
+</head>
+<body data-side="L" id="top">
+<header>
+  <div class="bar">
+    <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>AroundForty RB</div>
+    <nav aria-label="ページ内メニュー">
+      <a href="#structure">構成図</a><a href="#usb">初回のUSB導入</a><a href="#wireless">無線更新</a><a href="#check">動作確認</a><a href="#help">困ったとき</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <h1>Bluetooth 更新ガイド</h1>
+    <p>初回は USB で左右に書き込み、次回からは Windows PC またはスマホで片側ずつ更新します。</p>
+  </div>
+  <details class="tutorial" hidden>
+    <summary>動画で見る　Windows での更新手順 <small>2分49秒・音声と字幕付き</small></summary>
+    <video id="tutorial-video" controls playsinline preload="metadata" aria-label="AroundForty RB の Windows 向け更新手順" src="aroundforty_rb_ble_dfu.mp4"></video>
+    <div class="chapters" aria-label="動画の再生位置">
+      <button data-time="6.83">0:07　初回の USB 導入</button>
+      <button data-time="49.33">0:49　無線更新の準備</button>
+      <button data-time="91.12">1:31　左側</button>
+      <button data-time="128.42">2:08　右側</button>
+      <button data-time="145.92">2:26　動作確認と復旧</button>
+      <button data-time="160.42">2:40　早見表</button>
+    </div>
+    <p>操作画面は説明用の図です。再生には HTML と同じフォルダの <a href="aroundforty_rb_ble_dfu.mp4">MP4 ファイル</a>を使います。</p>
+  </details>
+  <div class="board">
+    <figure class="diagram">
+      <figcaption>DFU モードの起動 <small>通常配列でのキー位置</small></figcaption>
+      <div class="keyboard" id="keyboard" aria-hidden="true"></div>
+      <div class="legend"><span>先に Settings を保持</span><span>続けて <b data-key-name>G</b> を 2 秒長押し</span></div>
+    </figure>
+    <div class="controls">
+      <h2>更新する側</h2>
+      <div class="switch" role="group" aria-label="更新する側">
+        <button data-side="L" aria-pressed="true">左側 L</button>
+        <button data-side="R" aria-pressed="false">右側 R</button>
+      </div>
+      <div aria-live="polite">
+        <div class="chord"><kbd>Settings</kbd><span>＋</span><kbd data-key-name>G</kbd></div>
+        <p>右下の右から2番目（R4C4）を 0.2 秒以上押したまま、<strong data-position>左の G（L2C1）</strong>の位置を 2 秒長押しして、両方を離します。</p>
+        <div class="file"><span id="filename">AroundForty-RB_L.zip</span><button class="copy" data-copy="filename">名前をコピー</button></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">この操作には、左右に DFU 対応版を導入しておく必要があります。左右のビルドと ZIP の生成は確認済みです。Windows の GUI で左側への転送成功を確認しています。</p>
+
+  <section id="structure">
+    <h2>構成図</h2>
+    <p>DFU はファームウェアの更新モードです。キー操作で片側を更新待ちにして、そこへファイルを送ります。</p>
+    <figure class="flow">
+      <h3>更新モードに入るまで</h3>
+      <div class="route command">
+        <div class="node"><strong>Settings ＋ <span data-key-name>G</span></strong><span>左右がつながった状態で操作</span></div>
+        <div class="arrow">キー入力</div>
+        <div class="node"><strong>右基板</strong><span>親機が操作を判定</span></div>
+        <div class="arrow" id="command">左右間 BLE</div>
+        <div class="node"><strong data-target>左基板</strong><span>DFU モードで再起動</span></div>
+      </div>
+      <figcaption>左側の更新時は右の親機から左へ起動指示を送ります。右側の更新時は親機自身が再起動し、PC とのキーボード接続が一時的に切れます。</figcaption>
+      <h3>ファイルの転送経路</h3>
+      <div class="route">
+        <div class="node"><strong>GitHub Actions</strong><span>またはローカルビルド</span></div>
+        <div class="arrow" id="suffix">_L.zip</div>
+        <div class="node"><strong data-sender>Windows PC</strong><span data-tool>nrf_dfu_py</span></div>
+        <div class="arrow">Bluetooth LE</div>
+        <div class="node target"><strong data-target>左基板</strong><span>書き込み → ZMK 起動</span></div>
+      </div>
+      <figcaption>PC・スマホは更新対象の基板と直接通信します。左右は同じ名前で表示されることがあるため、片側ずつ起動します。</figcaption>
+    </figure>
+  </section>
+
+  <section id="usb">
+    <h2>初回の USB 導入</h2>
+    <ol class="steps">
+      <li><h3>左右の機種とバージョンを確認</h3>
+        <p>データ通信対応の USB ケーブルで片側を PC につなぎ、約 0.5 秒以内にリセットを2回押します。表示されたドライブの <code>INFO_UF2.TXT</code> でブートローダーの版、<code>Board-ID</code>、<code>SoftDevice</code> を確認します。もう片側も確認してください。</p>
+        <p>対象は XIAO nRF52840、Adafruit 互換の BLE Legacy DFU 対応ブートローダー、SoftDevice <strong>S140 7.2.0 または 7.3.0</strong> の組み合わせです。異なる場合や不明な場合は、書き込み前に互換性を確認してください。</p>
+      </li>
+      <li><h3>左右に対応するファイルを用意</h3>
+        <p><a href="https://github.com/KonjoMitsuki/zmk-config-AroundFortyRB/actions/runs/50746436786">検証したビルド b428fd9</a> または <a href="https://github.com/KonjoMitsuki/zmk-config-AroundFortyRB/actions/workflows/build.yml?query=branch%3Afeat%2Fble-dfu">DFU ブランチの成功したビルド</a> を開き、Artifacts から <code>firmware</code> を取得して展開します。</p>
+        <table>
+          <thead><tr><th>基板</th><th>USB 用 UF2 の先頭</th><th>無線用 ZIP</th></tr></thead>
+          <tbody>
+            <tr data-row="L" class="active"><td>左</td><td><code>AroundForty-RB_L</code></td><td><code>AroundForty-RB_L.zip</code></td></tr>
+            <tr data-row="R"><td>右</td><td><code>AroundForty-RB_R</code></td><td><code>AroundForty-RB_R.zip</code></td></tr>
+          </tbody>
+        </table>
+        <p>ローカルビルドでは、左用が <code>build/firmware/aroundforty-l/zephyr/zmk.uf2</code>、右用が <code>build/firmware/aroundforty-r/zephyr/zmk.uf2</code> です。同名なのでフォルダ名で左右を確認します。</p>
+        <p><code>settings_reset</code> は設定消去用です。通常の更新では左右の UF2 だけを使います。</p>
+      </li>
+      <li><h3>USB ドライブに UF2 をコピー</h3>
+        <p>接続中の側に合う <code>.uf2</code> をドライブの直下にコピーします。自動で再起動したらもう片方にも同じ手順で書き込みます。メモ帳で左右の文字が入力できれば、導入後の接続確認は完了です。</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="wireless">
+    <div class="heading">
+      <h2>Bluetooth で更新</h2>
+      <div class="switch" role="group" aria-label="送信端末">
+        <button data-device="pc" aria-pressed="true">Windows PC</button>
+        <button data-device="phone" aria-pressed="false">スマホ</button>
+      </div>
+    </div>
+    <p>更新する側は <a href="#top"><strong data-side-name>左側</strong>（変更する）</a>。左右を更新するときは片側の再接続を待ってから繰り返します。</p>
+    <ol class="steps">
+      <li><h3>更新用 ZIP を用意</h3>
+        <p>GitHub Actions の <code>ble-dfu.zip</code> は外側だけを展開します。今回使う <strong data-package>AroundForty-RB_L.zip</strong> は ZIP のまま選択してください。</p>
+        <p>ローカルで生成した ZIP は、リポジトリ内の次のフォルダにあります。</p>
+        <div class="path"><code id="location">build/firmware/ble-dfu/</code><button class="copy" data-copy="location">相対パスをコピー</button></div>
+      </li>
+      <li><h3>送信アプリを準備</h3>
+        <div data-for="pc">
+          <p><strong>Windows PC</strong> の Bluetooth をオンにし、BLE 対応の PC で <a href="https://github.com/recrof/nrf_dfu_py#usage">nrf_dfu_py の GUI</a> を起動します。第三者製の Legacy DFU 対応ツールです。<a href="https://github.com/recrof/nrf_dfu_py/releases">配布ページ</a>から Windows 版を選べます。</p>
+          <p><b>Browse ZIP</b> で対象の ZIP を選び、種類が <b>Application</b> であることを確認します。<b>Force Scan</b> はオン、<b>PRN</b> は 8、<b>High MTU</b> はオフにします。</p>
+        </div>
+        <div data-for="phone" hidden>
+          <p><strong>スマホ</strong> に対象の ZIP を転送し、Android または iPhone で Nordic 公式の <a href="https://www.nordicsemi.com/Products/Development-tools/nRF-Device-Firmware-Update">nRF Device Firmware Update</a> を開きます。Bluetooth の使用を許可して ZIP を選び、パケット受信通知（PRN）を 8 以下に設定します。</p>
+        </div>
+      </li>
+      <li><h3>片側を DFU モードにする</h3>
+        <p>右下の Settings（R4C4）を 0.2 秒以上押したまま、<strong data-position>左の G（L2C1）</strong>の位置を 2 秒長押しして離します。大西配列でも物理位置は同じです。中止する場合は、対象キーを 2 秒以内に離してください。</p>
+      </li>
+      <li><h3>新しく現れた DFU デバイスへ送信</h3>
+        <p data-for="pc"><b>Windows</b> では <b>Scan Devices</b> で検索し、キー操作後に新しく現れた <b>AdaDFU</b> を選びます。左右とも同じ名前で表示される場合があります。対象と ZIP を照合して <b>Start Update</b> を押し、<b>Log</b> で結果を確認します。</p>
+        <p data-for="phone" hidden><b>スマホ</b> ではアプリ内でデバイスを検索します。更新待ちのデバイスを選び、対象と ZIP を照合して転送を開始します。</p>
+        <p>どのデバイスか特定できない場合は転送を保留してください。転送中は対象の電源を入れたまま、端末の近くに置きます。</p>
+      </li>
+    </ol>
+  </section>
+  <section id="check">
+    <h2>動作確認</h2>
+    <div class="card">
+      <h3>転送完了 → 自動再起動 → 左右の再接続</h3>
+      <p>アプリで成功を確認し、通常配列でメモ帳に <code>gh</code> と入力します。両方の文字が出たら、D のタップで <code>d</code>、少し間を空けて D を 0.2 秒以上保持しながら J で <code>4</code>、D を離して J で <code>j</code> が入力できるか試します。</p>
+      <p>同じ版を USB と無線で書き込むとキーの動作は同じです。無線転送の成否はアプリの完了表示でも確認してください。</p>
+    </div>
+  </section>
+  <section id="help">
+    <h2>困ったとき</h2>
+    <div class="questions">
+      <details><summary>Chrome で危険なダウンロードと表示される</summary>
+        <p>ダウンロードを中止し、保護設定を有効に保ちます。Ctrl＋J で警告の内容とファイル名を確認してください。<a href="https://support.google.com/chrome/answer/6261569?hl=ja">Chrome の警告について</a></p>
+      </details>
+      <details><summary>DFU デバイスが出てこない</summary>
+        <p>左右のキーが入力できる状態か、両側に DFU 対応の UF2 を導入したかを確認します。Settings を先に保持し、G または H の位置を2秒長押しして再スキャンします。改善しない場合は左右それぞれの <code>INFO_UF2.TXT</code> を確認します。</p>
+      </details>
+      <details><summary>転送が止まった、再起動後に接続できない</summary>
+        <p>アプリで転送が終了したことを確認します。更新対象だけを USB で PC に接続し、リセットを素早く2回押して、対応する側の動作確認済み UF2 を書き直します。<a href="#usb">USB 導入の手順へ</a></p>
+      </details>
+      <details><summary>以前のキー配置が残っている</summary>
+        <p>ZMK Studio に保存した割り当てが優先される場合があります。編集内容を控えたうえで、必要な場合だけ <b>Restore Stock Settings</b> を使います。保存した編集内容が消去され、ファームウェアの初期配置に戻ります。<a href="https://zmk.dev/docs/features/studio#keymap-changes">ZMK Studio の仕様</a></p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  <span>AroundForty RB · ZMK v0.3</span>
+  <a href="https://github.com/adafruit/Adafruit_nRF52_Bootloader#how-to-use">ブートローダー仕様</a>
+  <a href="https://github.com/KonjoMitsuki/zmk-config-AroundFortyRB/blob/feat/ble-dfu/docs/ble-dfu.md">ローカルビルド手順</a>
+  <a href="#top">先頭へ ↑</a>
+</footer>
+<div role="status" id="copy-status"></div>
+<script>
+const tutorial = document.getElementById('tutorial-video');
+const videoGuide = document.querySelector('.tutorial');
+function showVideoGuide() {
+  videoGuide.hidden = false;
+}
+if (tutorial.readyState >= 1) showVideoGuide();
+else tutorial.addEventListener('loadedmetadata', showVideoGuide, { once: true });
+videoGuide.addEventListener('toggle', event => {
+  if (!event.target.open) tutorial.pause();
+});
+document.querySelectorAll('[data-time]').forEach(button => {
+  button.addEventListener('click', () => {
+    tutorial.currentTime = Number(button.dataset.time);
+    tutorial.play().catch(() => tutorial.focus());
+  });
+});
+const rows = [
+  ['Q','W','E','R','T','','','','Y','U','I','O','P'],
+  ['A','S','D','F','G','','','','H','J','K','L','-'],
+  ['Z','X','C','V','B','PrtSc','','@','N','M',',','.','/'],
+  ['Ctrl','Win','Alt','Lang1','Space','Lang2','','BS','Enter','','','Set','Del']
+];
+const keyboard = document.querySelector('#keyboard');
+for (const label of rows.flat()) {
+  const slot = document.createElement('span');
+  if (label) {
+    slot.className = 'key';
+    slot.dataset.key = label === 'Set' ? 'set' : label;
+    const cap = document.createElement(label.length > 1 ? 'small' : 'span');
+    cap.textContent = label;
+    slot.append(cap);
+  }
+  keyboard.append(slot);
+}
+function updateText(selector, value) {
+  document.querySelectorAll(selector).forEach(element => element.textContent = value);
+}
+function selectSide(side) {
+  const left = side === 'L';
+  const hand = left ? '左' : '右';
+  const letter = left ? 'G' : 'H';
+  document.body.dataset.side = side;
+  updateText('[data-key-name]', letter);
+  updateText('[data-side-name]', hand + '側');
+  updateText('[data-position]', hand + 'の ' + letter + '（' + side + '2C1）');
+  updateText('[data-target]', hand + '基板');
+  updateText('#command', left ? '左右間 BLE' : '基板内の指示');
+  updateText('#suffix', '_' + side + '.zip');
+  updateText('#filename, [data-package]', 'AroundForty-RB_' + side + '.zip');
+  document.querySelectorAll('[data-row]').forEach(row => {
+    row.classList.toggle('active', row.dataset.row === side);
+  });
+}
+function selectDevice(device) {
+  updateText('[data-sender]', device === 'pc' ? 'Windows PC' : 'スマホ');
+  updateText('[data-tool]', device === 'pc' ? 'nrf_dfu_py' : 'nRF Device Firmware Update');
+  document.querySelectorAll('[data-for]').forEach(panel => {
+    panel.hidden = panel.dataset.for !== device;
+  });
+}
+document.querySelectorAll('.switch').forEach(group => {
+  const buttons = group.querySelectorAll('button');
+  buttons.forEach(button => button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(button === item)));
+    if (button.dataset.side) selectSide(button.dataset.side);
+    else selectDevice(button.dataset.device);
+  }));
+});
+let statusTimer;
+const statusBox = document.querySelector('#copy-status');
+document.querySelectorAll('[data-copy]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const element = document.getElementById(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(element.textContent);
+      statusBox.textContent = 'コピーしました';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      statusBox.textContent = '選択した文字列をコピーしてください';
+    }
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => statusBox.textContent = '', 2800);
+  });
+});
+</script>
+</body>
+</html>
